@@ -13,6 +13,7 @@ import { getSettings } from "@/server/settings/service";
 import type { Prisma } from "@/generated/prisma/client";
 import { logAudit } from "@/server/audit";
 import { verifyStaffSecret } from "@/server/auth/password";
+import { can } from "@/server/rbac/can";
 import { OPEN_ORDER_STATUSES } from "./orders";
 
 const ACTIVE_SESSION_STATUSES = [
@@ -240,6 +241,50 @@ async function listTablesByKind(
         : null,
     };
   });
+}
+
+/**
+ * Checks the PIN *and* the permission for whoever is picked in the
+ * "assign to" dropdown (§manager override on void/refund) — void/refund
+ * used to be gated on the *logged-in* staff's own permission via
+ * permissionProcedure, which meant a cashier without that permission
+ * couldn't even open the screen to ask a manager to approve one. Now any
+ * logged-in staff can reach the screen; the real authorization check
+ * happens here, against whichever staff member actually enters their own
+ * correct PIN — same idea as a manager-override code at a register. Used
+ * by both voidSession and refundSession below, so the two permissions
+ * (VOID_TRANSACTION / REFUND_TRANSACTION) stay checked identically.
+ */
+async function verifyAssignedStaffAuthorizes(
+  tx: Prisma.TransactionClient,
+  staffId: string,
+  pin: string,
+  permission: Permission,
+) {
+  const assignedStaff = await tx.staff.findUnique({
+    where: { id: staffId },
+    include: { role: { include: { permissions: true } } },
+  });
+  if (!assignedStaff || assignedStaff.status !== "ACTIVE") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Select a valid active staff member." });
+  }
+  // Picking a name from the "assign to" dropdown doesn't prove that
+  // person authorized it — require their own PIN/password, same check
+  // the login form uses, before anything goes through.
+  if (!(await verifyStaffSecret(assignedStaff, pin))) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Incorrect passcode for the assigned staff member.",
+    });
+  }
+  const permissions = assignedStaff.role.permissions.map((p) => p.permission);
+  if (!can({ permissions }, permission)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: `${assignedStaff.name} doesn't have permission to do this.`,
+    });
+  }
+  return assignedStaff;
 }
 
 export const sessionsRouter = router({
@@ -933,7 +978,7 @@ export const sessionsRouter = router({
    * payment time (recordPayment in checkout.ts) — a voided session never
    * got that far.
    */
-  voidSession: permissionProcedure(Permission.VOID_TRANSACTION)
+  voidSession: staffProcedure
     .input(
       z.object({
         sessionId: z.string(),
@@ -952,19 +997,12 @@ export const sessionsRouter = router({
         if (session.status === "CLOSED") {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Table is already closed." });
         }
-        const assignedStaff = await tx.staff.findUnique({ where: { id: input.staffId } });
-        if (!assignedStaff || assignedStaff.status !== "ACTIVE") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Select a valid active staff member." });
-        }
-        // Picking a name from the "assign to" dropdown doesn't prove that
-        // person authorized it — require their own PIN/password, same
-        // check the login form uses, before the void goes through.
-        if (!(await verifyStaffSecret(assignedStaff, input.pin))) {
-          throw new TRPCError({
-            code: "UNAUTHORIZED",
-            message: "Incorrect passcode for the assigned staff member.",
-          });
-        }
+        const assignedStaff = await verifyAssignedStaffAuthorizes(
+          tx,
+          input.staffId,
+          input.pin,
+          Permission.VOID_TRANSACTION,
+        );
 
         // Voiding cancels the table with no charge — any reward the member
         // "spent" via an applied promotion (§Benefits) was never actually
@@ -1041,11 +1079,12 @@ export const sessionsRouter = router({
   /**
    * Refund/void an *already checked-out* bill (§22/§43) — distinct from
    * voidSession above, which only works before payment. This is the
-   * post-payment reversal: gated on REFUND_TRANSACTION (a separate,
-   * usually more restricted permission than VOID_TRANSACTION — see
-   * DEFAULT_ROLE_PERMISSIONS), requires a reason and which staff member
-   * the action is assigned to (the accountable party, picked explicitly
-   * rather than assumed to be whoever is clicking).
+   * post-payment reversal: any logged-in staff can open the screen, but
+   * it only goes through once the staff member picked in the "assign to"
+   * dropdown enters their own correct PIN *and* holds REFUND_TRANSACTION
+   * themselves (§manager override on void/refund, verifyAssignedStaffAuthorizes)
+   * — a separate, usually more restricted permission than VOID_TRANSACTION
+   * (see DEFAULT_ROLE_PERMISSIONS). Requires a reason too.
    *
    * Also reverses whatever this bill actually granted the member: EXP,
    * lifetime spending, and rank all get walked back by the exact amounts
@@ -1063,7 +1102,7 @@ export const sessionsRouter = router({
    * `status: "COMPLETED"`, so without this a refunded cash sale kept
    * counting toward the expected drawer total forever.
    */
-  refundSession: permissionProcedure(Permission.REFUND_TRANSACTION)
+  refundSession: staffProcedure
     .input(
       z.object({
         sessionId: z.string(),
@@ -1086,19 +1125,12 @@ export const sessionsRouter = router({
               "Only a paid, checked-out bill can be refunded this way — an open table uses Void instead.",
           });
         }
-        const assignedStaff = await tx.staff.findUnique({ where: { id: input.staffId } });
-        if (!assignedStaff || assignedStaff.status !== "ACTIVE") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Select a valid active staff member." });
-        }
-        // Picking a name from the "assign to" dropdown doesn't prove that
-        // person authorized it — require their own PIN/password, same
-        // check the login form uses, before the refund goes through.
-        if (!(await verifyStaffSecret(assignedStaff, input.pin))) {
-          throw new TRPCError({
-            code: "UNAUTHORIZED",
-            message: "Incorrect passcode for the assigned staff member.",
-          });
-        }
+        const assignedStaff = await verifyAssignedStaffAuthorizes(
+          tx,
+          input.staffId,
+          input.pin,
+          Permission.REFUND_TRANSACTION,
+        );
 
         // Mark every completed payment on this bill REFUNDED and record a
         // matching Refund row per payment — without this, a refunded bill's
