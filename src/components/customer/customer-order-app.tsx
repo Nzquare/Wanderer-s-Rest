@@ -374,12 +374,34 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
           </div>
 
           {pickingItem && (
-            <div className="space-y-3 rounded-2xl border border-teal-400 bg-brand-900 p-4">
-              <div>
-                <p className="font-semibold text-white">{pickingItem.nameTh}</p>
-                {pickingItem.nameTh !== pickingItem.nameEn && (
-                  <p className="text-xs text-white/50">{pickingItem.nameEn}</p>
-                )}
+            // A popup overlay (same pattern as the basket below), not an
+            // inline block — on a long menu, tapping an item far down the
+            // page used to insert this picker below the whole grid, off
+            // the bottom of a phone screen, with nothing scrolling it into
+            // view. It looked like tapping the item did nothing at all
+            // (§I cannot order the menu that have modifier group).
+            <div
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center"
+              onClick={() => setPickingItem(null)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-3xl border border-teal-400 bg-brand-900 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl"
+              >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-white">{pickingItem.nameTh}</p>
+                  {pickingItem.nameTh !== pickingItem.nameEn && (
+                    <p className="text-xs text-white/50">{pickingItem.nameEn}</p>
+                  )}
+                </div>
+                <button
+                  onClick={() => setPickingItem(null)}
+                  aria-label="Close"
+                  className="text-white/60 hover:text-white"
+                >
+                  ✕
+                </button>
               </div>
               {pickingItem.comboSlots.map((slot) => (
                 <div key={slot.id}>
@@ -461,6 +483,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                 >
                   Add to cart
                 </button>
+              </div>
               </div>
             </div>
           )}
