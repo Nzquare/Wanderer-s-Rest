@@ -57,6 +57,10 @@ interface CartLine {
   modifierOptionIds: string[];
   modifierLabel: string;
   comboSelections: ComboSelectionLine[];
+  /** Free-text note for this specific line (e.g. "no sugar", "extra
+   * spicy") — typed in the basket after adding, so it applies to any
+   * item regardless of whether it has modifiers/combos. */
+  notes: string;
 }
 
 /** "ชื่อไทย (English name)" — the shared bilingual label format used
@@ -162,6 +166,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
         modifierOptionIds,
         modifierLabel,
         comboSelections,
+        notes: "",
       },
     ]);
     setPickingItem(null);
@@ -317,6 +322,9 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                     {item.quantity} × {bilingual(item.nameTh, item.nameEn)}
                     {item.modifiers.length > 0 && (
                       <span className="text-white/60"> ({item.modifiers.join(", ")})</span>
+                    )}
+                    {item.notes && (
+                      <span className="block text-xs italic text-white/50">Note: {item.notes}</span>
                     )}
                   </p>
                   <p className="shrink-0 text-white/90">
@@ -532,50 +540,63 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
             ) : (
               <>
                 {cart.map((line) => (
-                  <div key={line.key} className="flex items-center justify-between text-sm text-white">
-                    <div>
-                      <span>{bilingual(line.nameTh, line.nameEn)}</span>
-                      {(line.modifierLabel || line.comboSelections.length > 0) && (
-                        <span className="text-white/60">
-                          {" "}
-                          (
-                          {[line.modifierLabel, ...line.comboSelections.map((cs) => cs.label)]
-                            .filter(Boolean)
-                            .join(", ")}
-                          )
-                        </span>
-                      )}
+                  <div key={line.key} className="space-y-1.5 text-sm text-white">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span>{bilingual(line.nameTh, line.nameEn)}</span>
+                        {(line.modifierLabel || line.comboSelections.length > 0) && (
+                          <span className="text-white/60">
+                            {" "}
+                            (
+                            {[line.modifierLabel, ...line.comboSelections.map((cs) => cs.label)]
+                              .filter(Boolean)
+                              .join(", ")}
+                            )
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() =>
+                            setCart((c) =>
+                              c
+                                .map((l) =>
+                                  l.key === line.key ? { ...l, quantity: l.quantity - 1 } : l,
+                                )
+                                .filter((l) => l.quantity > 0),
+                            )
+                          }
+                          className="h-7 w-7 rounded-full border border-white/20"
+                        >
+                          −
+                        </button>
+                        <span className="w-4 text-center">{line.quantity}</span>
+                        <button
+                          onClick={() =>
+                            setCart((c) =>
+                              c.map((l) =>
+                                l.key === line.key ? { ...l, quantity: l.quantity + 1 } : l,
+                              ),
+                            )
+                          }
+                          className="h-7 w-7 rounded-full border border-white/20"
+                        >
+                          +
+                        </button>
+                        <span className="w-14 text-right">฿{line.unitPrice * line.quantity}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() =>
-                          setCart((c) =>
-                            c
-                              .map((l) =>
-                                l.key === line.key ? { ...l, quantity: l.quantity - 1 } : l,
-                              )
-                              .filter((l) => l.quantity > 0),
-                          )
-                        }
-                        className="h-7 w-7 rounded-full border border-white/20"
-                      >
-                        −
-                      </button>
-                      <span className="w-4 text-center">{line.quantity}</span>
-                      <button
-                        onClick={() =>
-                          setCart((c) =>
-                            c.map((l) =>
-                              l.key === line.key ? { ...l, quantity: l.quantity + 1 } : l,
-                            ),
-                          )
-                        }
-                        className="h-7 w-7 rounded-full border border-white/20"
-                      >
-                        +
-                      </button>
-                      <span className="w-14 text-right">฿{line.unitPrice * line.quantity}</span>
-                    </div>
+                    <input
+                      value={line.notes}
+                      onChange={(e) =>
+                        setCart((c) =>
+                          c.map((l) => (l.key === line.key ? { ...l, notes: e.target.value } : l)),
+                        )
+                      }
+                      placeholder="Add a note (e.g. no sugar)…"
+                      maxLength={200}
+                      className="w-full rounded-lg border border-white/20 bg-white/5 px-2.5 py-1.5 text-xs text-white placeholder:text-white/40"
+                    />
                   </div>
                 ))}
                 <div className="flex items-center justify-between border-t border-white/10 pt-2 font-semibold text-white">
@@ -594,6 +615,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                       items: cart.map((l) => ({
                         menuItemId: l.menuItemId,
                         quantity: l.quantity,
+                        notes: l.notes.trim() || undefined,
                         modifierOptionIds: l.modifierOptionIds,
                         comboSelections: l.comboSelections.map((cs) => ({
                           comboSlotId: cs.comboSlotId,

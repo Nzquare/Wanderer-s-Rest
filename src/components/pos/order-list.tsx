@@ -221,6 +221,11 @@ export function OrderList({
                     )
                   </span>
                 )}
+                {item.notes && (
+                  <span className="block text-xs italic text-foreground-muted">
+                    Note: {item.notes}
+                  </span>
+                )}
               </span>
               <span className="tabular-nums text-foreground-muted">
                 ฿{Number(item.unitPriceSnapshot) * item.quantity}

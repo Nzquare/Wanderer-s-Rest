@@ -82,6 +82,10 @@ interface CartLine {
   modifierOptionIds: string[];
   modifierLabel: string;
   comboSelections: ComboSelectionLine[];
+  /** Free-text note for this specific line (e.g. "no sugar", "extra
+   * spicy") — typed in the cart after adding, so it applies to any item
+   * regardless of whether it has modifiers/combos. */
+  notes: string;
 }
 
 export function OrderPanel({
@@ -195,6 +199,7 @@ export function OrderPanel({
         modifierOptionIds,
         modifierLabel,
         comboSelections,
+        notes: "",
       },
     ]);
     setPickingItem(null);
@@ -242,56 +247,69 @@ export function OrderPanel({
       {cart.length > 0 && (
         <div className="space-y-2 border-b border-border pb-3">
           {cart.map((line) => (
-            <div key={line.key} className="flex items-center justify-between text-sm">
-              <div>
-                <span className="font-medium text-foreground">{line.nameEn}</span>
-                {(line.modifierLabel || line.comboSelections.length > 0) && (
-                  <span className="text-foreground-muted">
-                    {" "}
-                    (
-                    {[line.modifierLabel, ...line.comboSelections.map((cs) => cs.label)]
-                      .filter(Boolean)
-                      .join(", ")}
-                    )
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() =>
-                    setCart((c) =>
-                      c
-                        .map((l) =>
+            <div key={line.key} className="space-y-1.5 text-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="font-medium text-foreground">{line.nameEn}</span>
+                  {(line.modifierLabel || line.comboSelections.length > 0) && (
+                    <span className="text-foreground-muted">
+                      {" "}
+                      (
+                      {[line.modifierLabel, ...line.comboSelections.map((cs) => cs.label)]
+                        .filter(Boolean)
+                        .join(", ")}
+                      )
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      setCart((c) =>
+                        c
+                          .map((l) =>
+                            l.key === line.key
+                              ? { ...l, quantity: l.quantity - 1 }
+                              : l,
+                          )
+                          .filter((l) => l.quantity > 0),
+                      )
+                    }
+                    className="h-7 w-7 rounded-full border border-border"
+                  >
+                    −
+                  </button>
+                  <span className="w-4 text-center">{line.quantity}</span>
+                  <button
+                    onClick={() =>
+                      setCart((c) =>
+                        c.map((l) =>
                           l.key === line.key
-                            ? { ...l, quantity: l.quantity - 1 }
+                            ? { ...l, quantity: l.quantity + 1 }
                             : l,
-                        )
-                        .filter((l) => l.quantity > 0),
-                    )
-                  }
-                  className="h-7 w-7 rounded-full border border-border"
-                >
-                  −
-                </button>
-                <span className="w-4 text-center">{line.quantity}</span>
-                <button
-                  onClick={() =>
-                    setCart((c) =>
-                      c.map((l) =>
-                        l.key === line.key
-                          ? { ...l, quantity: l.quantity + 1 }
-                          : l,
-                      ),
-                    )
-                  }
-                  className="h-7 w-7 rounded-full border border-border"
-                >
-                  +
-                </button>
-                <span className="w-14 text-right tabular-nums">
-                  ฿{line.unitPrice * line.quantity}
-                </span>
+                        ),
+                      )
+                    }
+                    className="h-7 w-7 rounded-full border border-border"
+                  >
+                    +
+                  </button>
+                  <span className="w-14 text-right tabular-nums">
+                    ฿{line.unitPrice * line.quantity}
+                  </span>
+                </div>
               </div>
+              <input
+                value={line.notes}
+                onChange={(e) =>
+                  setCart((c) =>
+                    c.map((l) => (l.key === line.key ? { ...l, notes: e.target.value } : l)),
+                  )
+                }
+                placeholder="Add a note (e.g. no sugar)…"
+                maxLength={200}
+                className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-foreground-muted"
+              />
             </div>
           ))}
           <div className="flex items-center justify-between pt-2">
@@ -327,7 +345,7 @@ export function OrderPanel({
                     id: l.key,
                     nameEn: l.nameEn,
                     quantity: l.quantity,
-                    notes: null,
+                    notes: l.notes.trim() || null,
                     modifierNames: [
                       ...(l.modifierLabel ? l.modifierLabel.split(", ") : []),
                       ...l.comboSelections.map((cs) => cs.label),
@@ -343,6 +361,7 @@ export function OrderPanel({
                 items: cart.map((l) => ({
                   menuItemId: l.menuItemId,
                   quantity: l.quantity,
+                  notes: l.notes.trim() || undefined,
                   modifierOptionIds: l.modifierOptionIds,
                   comboSelections: l.comboSelections.map((cs) => ({
                     comboSlotId: cs.comboSlotId,

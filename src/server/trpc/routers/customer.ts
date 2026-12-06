@@ -259,6 +259,7 @@ export const customerRouter = router({
             nameEn: i.nameSnapshotEn,
             quantity: i.quantity,
             unitPrice: toNum(i.unitPriceSnapshot),
+            notes: i.notes,
             modifiers: [
               ...i.modifiers.map((m) => `${m.nameSnapshotTh} (${m.nameSnapshotEn})`),
               ...i.comboSelections.map(
