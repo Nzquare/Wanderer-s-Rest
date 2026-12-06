@@ -75,7 +75,12 @@ export const customerRouter = router({
           c.id,
           c.items
             .filter((i) => !i.soldOut)
-            .map((i) => ({ id: i.id, nameEn: i.nameEn, basePrice: toNum(i.basePrice) })),
+            .map((i) => ({
+              id: i.id,
+              nameTh: i.nameTh,
+              nameEn: i.nameEn,
+              basePrice: toNum(i.basePrice),
+            })),
         ]),
       );
       const allActiveItems = categories.flatMap((c) => itemsByCategory.get(c.id) ?? []);
@@ -110,6 +115,7 @@ export const customerRouter = router({
               isCombo: item.isCombo,
               modifierGroups: item.modifierGroups.map((link) => ({
                 id: link.modifierGroup.id,
+                nameTh: link.modifierGroup.nameTh,
                 nameEn: link.modifierGroup.nameEn,
                 required: link.modifierGroup.required,
                 multiSelect: link.modifierGroup.multiSelect,
@@ -119,6 +125,7 @@ export const customerRouter = router({
                   .filter((o) => o.active)
                   .map((o) => ({
                     id: o.id,
+                    nameTh: o.nameTh,
                     nameEn: o.nameEn,
                     priceAdjustment: toNum(o.priceAdjustment),
                     soldOut: o.soldOut,
@@ -127,6 +134,7 @@ export const customerRouter = router({
               comboSlots: item.isCombo
                 ? item.comboSlots.map((slot) => ({
                     id: slot.id,
+                    nameTh: slot.nameTh,
                     nameEn: slot.nameEn,
                     extraCharge: toNum(slot.extraCharge),
                     eligibleItems:
@@ -247,12 +255,16 @@ export const customerRouter = router({
           createdAt: o.createdAt,
           items: o.items.map((i) => ({
             id: i.id,
+            nameTh: i.nameSnapshotTh,
             nameEn: i.nameSnapshotEn,
             quantity: i.quantity,
             unitPrice: toNum(i.unitPriceSnapshot),
             modifiers: [
-              ...i.modifiers.map((m) => m.nameSnapshotEn),
-              ...i.comboSelections.map((cs) => `${cs.slotNameSnapshotEn}: ${cs.nameSnapshotEn}`),
+              ...i.modifiers.map((m) => `${m.nameSnapshotTh} (${m.nameSnapshotEn})`),
+              ...i.comboSelections.map(
+                (cs) =>
+                  `${cs.slotNameSnapshotTh} (${cs.slotNameSnapshotEn}): ${cs.nameSnapshotTh} (${cs.nameSnapshotEn})`,
+              ),
             ],
           })),
         })),

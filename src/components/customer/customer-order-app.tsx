@@ -7,12 +7,14 @@ import { LiveTimer } from "@/components/pos/live-timer";
 
 interface ModifierOption {
   id: string;
+  nameTh: string;
   nameEn: string;
   priceAdjustment: number;
   soldOut: boolean;
 }
 interface ModifierGroup {
   id: string;
+  nameTh: string;
   nameEn: string;
   required: boolean;
   multiSelect: boolean;
@@ -22,12 +24,14 @@ interface ModifierGroup {
 }
 interface ComboSlot {
   id: string;
+  nameTh: string;
   nameEn: string;
   extraCharge: number;
-  eligibleItems: { id: string; nameEn: string; basePrice: number }[];
+  eligibleItems: { id: string; nameTh: string; nameEn: string; basePrice: number }[];
 }
 interface MenuItem {
   id: string;
+  nameTh: string;
   nameEn: string;
   descriptionEn: string | null;
   basePrice: number;
@@ -46,6 +50,7 @@ interface ComboSelectionLine {
 interface CartLine {
   key: string;
   menuItemId: string;
+  nameTh: string;
   nameEn: string;
   quantity: number;
   unitPrice: number;
@@ -54,13 +59,23 @@ interface CartLine {
   comboSelections: ComboSelectionLine[];
 }
 
-function ItemThumb({ item }: { item: Pick<MenuItem, "nameEn" | "photoUrl"> }) {
+/** "ชื่อไทย (English name)" — the shared bilingual label format used
+ * everywhere in this page except the menu item card itself (§เพิ่มชื่อ
+ * ภาษาไทย — add the Thai name too), which gets its own two-line layout
+ * since it has more room. Collapses to just one name when a café filled
+ * in the same text for both languages, rather than showing "Pepsi
+ * (Pepsi)". */
+function bilingual(nameTh: string, nameEn: string): string {
+  return nameTh === nameEn ? nameEn : `${nameTh} (${nameEn})`;
+}
+
+function ItemThumb({ item }: { item: Pick<MenuItem, "nameTh" | "nameEn" | "photoUrl"> }) {
   if (item.photoUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={item.photoUrl}
-        alt={item.nameEn}
+        alt={bilingual(item.nameTh, item.nameEn)}
         loading="lazy"
         className="h-28 w-full rounded-xl object-cover"
       />
@@ -68,7 +83,7 @@ function ItemThumb({ item }: { item: Pick<MenuItem, "nameEn" | "photoUrl"> }) {
   }
   return (
     <div className="flex h-28 w-full items-center justify-center rounded-xl bg-white/10 text-3xl font-semibold text-teal-300">
-      {item.nameEn.charAt(0).toUpperCase()}
+      {item.nameTh.charAt(0).toUpperCase()}
     </div>
   );
 }
@@ -140,6 +155,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
       {
         key: `${item.id}-${Date.now()}-${Math.random()}`,
         menuItemId: item.id,
+        nameTh: item.nameTh,
         nameEn: item.nameEn,
         quantity: 1,
         unitPrice,
@@ -157,7 +173,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
     const labels = pickingItem.modifierGroups
       .flatMap((g) => g.options)
       .filter((o) => chosenIds.includes(o.id))
-      .map((o) => o.nameEn);
+      .map((o) => bilingual(o.nameTh, o.nameEn));
     const comboSelections: ComboSelectionLine[] = pickingItem.comboSlots
       .filter((slot) => comboSelection[slot.id])
       .map((slot) => {
@@ -165,7 +181,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
         return {
           comboSlotId: slot.id,
           selectedMenuItemId: comboSelection[slot.id],
-          label: `${slot.nameEn}: ${chosenItem?.nameEn ?? "?"}`,
+          label: `${bilingual(slot.nameTh, slot.nameEn)}: ${chosenItem ? bilingual(chosenItem.nameTh, chosenItem.nameEn) : "?"}`,
         };
       });
     addToCart(pickingItem, chosenIds, labels.join(", "), comboSelections);
@@ -298,7 +314,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
               {order.items.map((item) => (
                 <div key={item.id} className="flex items-start justify-between gap-2 text-sm text-white/90">
                   <p>
-                    {item.quantity} × {item.nameEn}
+                    {item.quantity} × {bilingual(item.nameTh, item.nameEn)}
                     {item.modifiers.length > 0 && (
                       <span className="text-white/60"> ({item.modifiers.join(", ")})</span>
                     )}
@@ -325,7 +341,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                     : "border-white/20 text-white/70",
                 )}
               >
-                {cat.nameEn}
+                {bilingual(cat.nameTh, cat.nameEn)}
               </button>
             ))}
           </div>
@@ -348,7 +364,10 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                     </span>
                   )}
                 </div>
-                <p className="text-sm font-medium text-white">{item.nameEn}</p>
+                <p className="text-sm font-medium text-white">{item.nameTh}</p>
+                {item.nameTh !== item.nameEn && (
+                  <p className="text-xs text-white/50">{item.nameEn}</p>
+                )}
                 <p className="text-sm text-teal-300">฿{item.basePrice}</p>
               </button>
             ))}
@@ -356,11 +375,16 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
 
           {pickingItem && (
             <div className="space-y-3 rounded-2xl border border-teal-400 bg-brand-900 p-4">
-              <p className="font-semibold text-white">{pickingItem.nameEn}</p>
+              <div>
+                <p className="font-semibold text-white">{pickingItem.nameTh}</p>
+                {pickingItem.nameTh !== pickingItem.nameEn && (
+                  <p className="text-xs text-white/50">{pickingItem.nameEn}</p>
+                )}
+              </div>
               {pickingItem.comboSlots.map((slot) => (
                 <div key={slot.id}>
                   <p className="text-xs text-white/60">
-                    {slot.nameEn} (required)
+                    {bilingual(slot.nameTh, slot.nameEn)} (required)
                     {slot.extraCharge ? ` · +฿${slot.extraCharge}` : ""}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-2">
@@ -375,7 +399,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                             selected ? "border-teal-400 bg-teal-500/30" : "border-white/20",
                           )}
                         >
-                          {opt.nameEn}
+                          {bilingual(opt.nameTh, opt.nameEn)}
                         </button>
                       );
                     })}
@@ -385,7 +409,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
               {pickingItem.modifierGroups.map((group) => (
                 <div key={group.id}>
                   <p className="text-xs text-white/60">
-                    {group.nameEn} {group.required && "(required)"}
+                    {bilingual(group.nameTh, group.nameEn)} {group.required && "(required)"}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {group.options.map((opt) => {
@@ -415,7 +439,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                               : "border-white/20",
                           )}
                         >
-                          {opt.nameEn}
+                          {bilingual(opt.nameTh, opt.nameEn)}
                           {opt.priceAdjustment ? ` +฿${opt.priceAdjustment}` : ""}
                         </button>
                       );
@@ -487,7 +511,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                 {cart.map((line) => (
                   <div key={line.key} className="flex items-center justify-between text-sm text-white">
                     <div>
-                      <span>{line.nameEn}</span>
+                      <span>{bilingual(line.nameTh, line.nameEn)}</span>
                       {(line.modifierLabel || line.comboSelections.length > 0) && (
                         <span className="text-white/60">
                           {" "}
