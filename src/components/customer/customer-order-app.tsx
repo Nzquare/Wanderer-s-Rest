@@ -77,12 +77,12 @@ function ItemThumb({ item }: { item: Pick<MenuItem, "nameTh" | "nameEn" | "photo
         src={item.photoUrl}
         alt={bilingual(item.nameTh, item.nameEn)}
         loading="lazy"
-        className="h-28 w-full rounded-xl object-cover"
+        className="aspect-square w-full rounded-xl object-cover"
       />
     );
   }
   return (
-    <div className="flex h-28 w-full items-center justify-center rounded-xl bg-white/10 text-3xl font-semibold text-teal-300">
+    <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-white/10 text-3xl font-semibold text-teal-300">
       {item.nameTh.charAt(0).toUpperCase()}
     </div>
   );
