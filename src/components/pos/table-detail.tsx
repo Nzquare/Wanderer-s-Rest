@@ -871,7 +871,15 @@ export function TableDetail({
           const memberSection = (
             <Card className="space-y-2">
               <p className="text-sm font-medium text-foreground-muted">Member</p>
-              <MemberLinkPanel sessionId={session.id} member={session.member} onChanged={invalidate} />
+              <MemberLinkPanel
+                sessionId={session.id}
+                member={session.member}
+                sharedMembers={session.sharedMembers.map((link) => ({
+                  id: link.member.id,
+                  adventurerName: link.member.adventurerName,
+                }))}
+                onChanged={invalidate}
+              />
             </Card>
           );
 

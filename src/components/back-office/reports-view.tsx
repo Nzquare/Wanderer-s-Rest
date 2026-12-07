@@ -188,9 +188,10 @@ function TransactionRow({ tx }: { tx: TransactionRowData }) {
               </Button>
             </div>
             <p className="mt-1 text-xs text-foreground-muted">
-              This marks the bill Refunded and, if a member was linked, reverses the EXP/rank and
-              lifetime spending it earned them — logged as its own history entry, not erased.
-              Achievements already unlocked from it are left alone.
+              This marks the bill Refunded and reverses the EXP/rank it earned — for the linked
+              member&apos;s lifetime spending too, and for anyone else who shared in this bill&apos;s EXP —
+              logged as its own history entry, not erased. Achievements already unlocked from it
+              are left alone.
             </p>
             {refund.error && <p className="mt-1 text-xs text-status-danger">{refund.error.message}</p>}
           </td>

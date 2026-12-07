@@ -33,6 +33,9 @@ const checkoutInclude = {
   // rank included for its discountPercent (§Rank discount) — see
   // computeBreakdown.
   member: { include: { class: true, rank: { select: { nameEn: true, icon: true, discountPercent: true } } } },
+  // Other members sharing this table's EXP (§shared EXP for many members
+  // at a table) — see TableSessionMember's own doc comment.
+  sharedMembers: { include: { member: true } },
   // A reservation's deposit isn't auto-credited against the bill (§
   // Reservation deposit reminder) — staff apply it themselves via the
   // existing manual-discount flow. This is just enough to remind them
@@ -286,6 +289,21 @@ function sumExpBonus(
     .reduce((sum, d) => sum + Math.round(toNum(d.amount)), 0);
 }
 
+/**
+ * Splits purchase EXP evenly across every member sharing a table's bill
+ * (§shared EXP for many members at a table) — the primary member plus
+ * anyone linked as a shared member, same amount each, with any remainder
+ * (division doesn't always land evenly) handed to the first few members
+ * rather than silently dropped. Returns one entry per member, in the
+ * same order they were passed in (primary first).
+ */
+function splitExpEvenly(totalExp: number, memberCount: number): number[] {
+  if (memberCount <= 0) return [];
+  const base = Math.floor(totalExp / memberCount);
+  const remainder = totalExp - base * memberCount;
+  return Array.from({ length: memberCount }, (_, i) => base + (i < remainder ? 1 : 0));
+}
+
 function toPromotionConfig(p: {
   id: string;
   name: string;
@@ -365,15 +383,27 @@ export const checkoutRouter = router({
 
       const membershipSettings = await getSettings("membership");
       let memberPreview = null;
+      let sharedMemberPreviews: {
+        id: string;
+        adventurerName: string;
+        projectedExp: number;
+        levelBefore: number;
+        levelAfter: number;
+        rankBefore: string;
+        rankAfter: string;
+      }[] = [];
       if (session.member) {
         const eligible = eligibleExpSpending(bill);
-        // Spend-based EXP plus any already-applied EXP_BONUS promotions
-        // (§Award EXP as promotion) — so the preview matches what
-        // recordPayment will actually credit, not just the purchase
-        // portion.
-        const projectedExp =
-          expFromSpending(eligible, membershipSettings.bahtPerExp) +
-          sumExpBonus(session.appliedDiscounts);
+        // Purchase EXP is split evenly across the primary member and
+        // everyone sharing this table's EXP (§shared EXP for many members
+        // at a table) — any EXP_BONUS promotion stays with the primary
+        // member alone, same as before this existed, since it was
+        // specifically applied against their own eligibility.
+        const purchaseExp = expFromSpending(eligible, membershipSettings.bahtPerExp);
+        const bonusExp = sumExpBonus(session.appliedDiscounts);
+        const splitCount = 1 + session.sharedMembers.length;
+        const [primaryShare, ...sharedShares] = splitExpEvenly(purchaseExp, splitCount);
+        const projectedExp = primaryShare + bonusExp;
         const ranks = await ctx.prisma.rank.findMany({ orderBy: { order: "asc" } });
         const before = computeProgression(
           session.member.lifetimeExp,
@@ -394,6 +424,28 @@ export const checkoutRouter = router({
           rankBefore: before.rank.nameEn,
           rankAfter: after.rank.nameEn,
         };
+        sharedMemberPreviews = session.sharedMembers.map((link, i) => {
+          const share = sharedShares[i] ?? 0;
+          const sharedBefore = computeProgression(
+            link.member.lifetimeExp,
+            membershipSettings.expPerLevel,
+            ranks,
+          );
+          const sharedAfter = computeProgression(
+            link.member.lifetimeExp + share,
+            membershipSettings.expPerLevel,
+            ranks,
+          );
+          return {
+            id: link.member.id,
+            adventurerName: link.member.adventurerName,
+            projectedExp: share,
+            levelBefore: sharedBefore.totalLevel,
+            levelAfter: sharedAfter.totalLevel,
+            rankBefore: sharedBefore.rank.nameEn,
+            rankAfter: sharedAfter.rank.nameEn,
+          };
+        });
       }
 
       return {
@@ -452,6 +504,7 @@ export const checkoutRouter = router({
         rankDiscount,
         bill,
         memberPreview,
+        sharedMemberPreviews,
         sessionStatus: session.status,
         paymentStatus: session.paymentStatus,
         // A collected reservation deposit isn't auto-credited against the
@@ -1120,7 +1173,8 @@ export const checkoutRouter = router({
           })),
         });
 
-        // ── Member EXP / progression (§53) ──────────────────────────────
+        // ── Member EXP / progression (§53, §shared EXP for many members
+        // at a table) ────────────────────────────────────────────────
         let expSummary: {
           expAwarded: number;
           lifetimeExpAfter: number;
@@ -1130,12 +1184,33 @@ export const checkoutRouter = router({
           rankAfter: string;
           rankIconAfter: string | null;
         } | null = null;
+        let sharedExpSummaries: {
+          adventurerName: string;
+          expAwarded: number;
+          lifetimeExpAfter: number;
+          levelAfter: number;
+          rankAfter: string;
+          rankIconAfter: string | null;
+        }[] = [];
         let unlockedAchievements: { nameEn: string }[] = [];
+        // Bill-wide total across every member who shared in it (session's
+        // own DB column + reports), distinct from expSummary.expAwarded
+        // which is just the primary member's own share for display.
+        let billTotalExpAwarded = 0;
 
         if (session.member) {
           const membershipSettings = await getSettings("membership", tx);
           const eligible = eligibleExpSpending(bill);
-          const purchaseExp = expFromSpending(eligible, membershipSettings.bahtPerExp);
+          const totalPurchaseExp = expFromSpending(eligible, membershipSettings.bahtPerExp);
+          // Purchase EXP is split evenly across the primary member and
+          // everyone sharing this table's EXP — any EXP_BONUS promotion
+          // stays with the primary member alone, since it was applied
+          // specifically against their own eligibility, not the table's.
+          const splitCount = 1 + session.sharedMembers.length;
+          const [primaryPurchaseExp, ...sharedPurchaseExps] = splitExpEvenly(
+            totalPurchaseExp,
+            splitCount,
+          );
           // EXP_BONUS promotions applied to this session (§Award EXP as
           // promotion) — each is its own separate grant, recorded as its
           // own ExpHistory row (reason BONUS, noting which promotion) so
@@ -1144,14 +1219,21 @@ export const checkoutRouter = router({
           const expBonusDiscounts = session.appliedDiscounts.filter(
             (d) => d.promotion?.type === "EXP_BONUS",
           );
-          const expAwarded = purchaseExp + sumExpBonus(session.appliedDiscounts);
+          const bonusExp = sumExpBonus(session.appliedDiscounts);
+          const primaryExpAwarded = primaryPurchaseExp + bonusExp;
+          // Total across every member who shares in this bill's EXP — what
+          // session.expAwarded stores (distinct from expSummary.expAwarded
+          // below, which is the primary member's own share for display).
+          // refundSession reverses EXP member-by-member via their own
+          // ExpHistory rows, not from this total.
+          billTotalExpAwarded = totalPurchaseExp + bonusExp;
           const ranks = await tx.rank.findMany({ orderBy: { order: "asc" } });
           const before = computeProgression(
             session.member.lifetimeExp,
             membershipSettings.expPerLevel,
             ranks,
           );
-          const newLifetimeExp = session.member.lifetimeExp + expAwarded;
+          const newLifetimeExp = session.member.lifetimeExp + primaryExpAwarded;
           const after = computeProgression(
             newLifetimeExp,
             membershipSettings.expPerLevel,
@@ -1173,12 +1255,12 @@ export const checkoutRouter = router({
           // that specific grant, in the order they're applied, same as
           // any other multi-step ledger.
           let runningExp = session.member.lifetimeExp;
-          runningExp += purchaseExp;
+          runningExp += primaryPurchaseExp;
           await tx.expHistory.create({
             data: {
               memberId: session.member.id,
               sessionId: session.id,
-              amount: purchaseExp,
+              amount: primaryPurchaseExp,
               reason: "PURCHASE",
               staffId: ctx.staff.id,
               lifetimeExpAfter: runningExp,
@@ -1201,7 +1283,7 @@ export const checkoutRouter = router({
           }
 
           expSummary = {
-            expAwarded,
+            expAwarded: primaryExpAwarded,
             lifetimeExpAfter: newLifetimeExp,
             levelBefore: before.totalLevel,
             levelAfter: after.totalLevel,
@@ -1209,6 +1291,45 @@ export const checkoutRouter = router({
             rankAfter: after.rank.nameEn,
             rankIconAfter: after.rank.icon,
           };
+
+          // Each shared member just earns their split of the purchase EXP
+          // — no lifetimeSpending/visits/achievements changes, those stay
+          // scoped to the primary member (see TableSessionMember's doc
+          // comment).
+          sharedExpSummaries = await Promise.all(
+            session.sharedMembers.map(async (link, i) => {
+              const share = sharedPurchaseExps[i] ?? 0;
+              const sharedNewLifetimeExp = link.member.lifetimeExp + share;
+              const sharedAfter = computeProgression(
+                sharedNewLifetimeExp,
+                membershipSettings.expPerLevel,
+                ranks,
+              );
+              await tx.member.update({
+                where: { id: link.member.id },
+                data: { lifetimeExp: sharedNewLifetimeExp, rankId: sharedAfter.rank.id },
+              });
+              await tx.expHistory.create({
+                data: {
+                  memberId: link.member.id,
+                  sessionId: session.id,
+                  amount: share,
+                  reason: "PURCHASE",
+                  note: `Shared from ${session.member!.adventurerName}'s table`,
+                  staffId: ctx.staff.id,
+                  lifetimeExpAfter: sharedNewLifetimeExp,
+                },
+              });
+              return {
+                adventurerName: link.member.adventurerName,
+                expAwarded: share,
+                lifetimeExpAfter: sharedNewLifetimeExp,
+                levelAfter: sharedAfter.totalLevel,
+                rankAfter: sharedAfter.rank.nameEn,
+                rankIconAfter: sharedAfter.rank.icon,
+              };
+            }),
+          );
 
           // ── Automatic achievements (§30, §53) ─────────────────────────
           const [catalog, unlocked, gameStats] = await Promise.all([
@@ -1336,6 +1457,7 @@ export const checkoutRouter = router({
           levelAfter: expSummary?.levelAfter ?? null,
           rankNameAfter: expSummary?.rankAfter ?? null,
           rankIconAfter: expSummary?.rankIconAfter ?? null,
+          sharedExpSummaries,
           unlockedAchievements,
           staff: ctx.staff.name,
           closedAt: new Date().toISOString(),
@@ -1366,7 +1488,7 @@ export const checkoutRouter = router({
             taxAmount: bill.taxAmount,
             serviceChargeAmount: bill.serviceChargeAmount,
             totalAmount: bill.total,
-            expAwarded: expSummary?.expAwarded ?? 0,
+            expAwarded: billTotalExpAwarded,
             billSnapshot: snapshotJson,
           },
         });
@@ -1385,7 +1507,7 @@ export const checkoutRouter = router({
               : { status: "CLOSED", active: false },
         });
 
-        return { receiptNumber, bill, expSummary, unlockedAchievements, snapshot };
+        return { receiptNumber, bill, expSummary, sharedExpSummaries, unlockedAchievements, snapshot };
       });
     }),
 

@@ -323,8 +323,33 @@ model TableSession {
   memberAchievements MemberAchievement[]
   receipt            Receipt?
   benefitRedemptions BenefitRedemption[] @relation("BenefitRelatedSession")
+  // Other members at the same table sharing in this bill's EXP (§shared
+  // EXP for many members at a table) — additive to the single `member`
+  // above, which stays "the" member for promotions/benefit eligibility
+  // and the receipt's own member header. Everyone here just also earns a
+  // split of the purchase EXP at checkout (see checkout.recordPayment).
+  sharedMembers      TableSessionMember[]
 
   @@index([tableId, status])
+}
+
+/**
+ * A member sharing in a table's EXP alongside the table's primary
+ * `member` (§shared EXP for many members at a table) — a group of
+ * friends playing together who all want to earn from the one bill,
+ * split evenly, rather than only whoever's linked as the main member.
+ * Doesn't affect promotions/benefit eligibility or lifetime spending —
+ * those stay keyed on the primary member, same as before this existed.
+ */
+model TableSessionMember {
+  id        String       @id @default(cuid())
+  sessionId String
+  session   TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member       @relation(fields: [memberId], references: [id])
+  createdAt DateTime     @default(now())
+
+  @@unique([sessionId, memberId])
 }
 
 enum PlayerTimerStatus {
@@ -837,6 +862,7 @@ model Member {
   benefitRedemptions BenefitRedemption[]
   gameSessions       GameSession[]
   reservations       Reservation[]
+  sharedSessionLinks TableSessionMember[]
 
   @@index([adventurerName])
 }

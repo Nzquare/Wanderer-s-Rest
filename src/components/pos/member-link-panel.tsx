@@ -17,10 +17,17 @@ import { Button } from "@/components/ui/button";
 export function MemberLinkPanel({
   sessionId,
   member,
+  sharedMembers = [],
   onChanged,
 }: {
   sessionId: string;
   member: { id: string; adventurerName: string } | null;
+  /** Other members sharing this table's EXP (§shared EXP for many
+   * members at a table) — a group of friends playing together, each
+   * earning their own split of the purchase EXP alongside the primary
+   * member above. Optional since most call sites don't need it (e.g. a
+   * fresh checkout preview before this existed). */
+  sharedMembers?: { id: string; adventurerName: string }[];
   onChanged: () => unknown;
 }) {
   const [query, setQuery] = useState("");
@@ -54,30 +61,33 @@ export function MemberLinkPanel({
 
   if (member) {
     return (
-      <div className="space-y-1">
-        <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-3">
-          <div>
-            <p className="text-xs text-foreground-muted">Linked member</p>
-            <p className="font-medium text-foreground">{member.adventurerName}</p>
-            <Link
-              href={`/back-office/members/${member.id}`}
-              className="text-xs text-teal-600 underline"
+      <div className="space-y-2">
+        <div className="space-y-1">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-3">
+            <div>
+              <p className="text-xs text-foreground-muted">Linked member</p>
+              <p className="font-medium text-foreground">{member.adventurerName}</p>
+              <Link
+                href={`/back-office/members/${member.id}`}
+                className="text-xs text-teal-600 underline"
+              >
+                View profile
+              </Link>
+            </div>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => unlink.mutate({ sessionId })}
+              disabled={unlink.isPending}
             >
-              View profile
-            </Link>
+              Unlink
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="md"
-            onClick={() => unlink.mutate({ sessionId })}
-            disabled={unlink.isPending}
-          >
-            Unlink
-          </Button>
+          {unlink.error && (
+            <p className="text-xs text-status-danger">{unlink.error.message}</p>
+          )}
         </div>
-        {unlink.error && (
-          <p className="text-xs text-status-danger">{unlink.error.message}</p>
-        )}
+        <SharedMembersPanel sessionId={sessionId} members={sharedMembers} onChanged={onChanged} />
       </div>
     );
   }
@@ -172,6 +182,109 @@ export function MemberLinkPanel({
             Create & Link
           </Button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Lets staff link other members to the same table so everyone earns a
+ * share of this bill's EXP, not just the primary member above (§shared
+ * EXP for many members at a table) — a group of friends playing
+ * together. Only shown once a primary member is linked, since shared
+ * EXP is additive to them.
+ */
+function SharedMembersPanel({
+  sessionId,
+  members,
+  onChanged,
+}: {
+  sessionId: string;
+  members: { id: string; adventurerName: string }[];
+  onChanged: () => unknown;
+}) {
+  const [query, setQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+  const search = trpc.members.search.useQuery(
+    { query },
+    { enabled: query.trim().length > 0 },
+  );
+  const link = trpc.sessions.linkSharedMember.useMutation({
+    onSuccess: () => {
+      setQuery("");
+      setShowSearch(false);
+      onChanged();
+    },
+  });
+  const unlink = trpc.sessions.unlinkSharedMember.useMutation({ onSuccess: onChanged });
+
+  return (
+    <div className="space-y-1.5 rounded-xl border border-border bg-surface p-3">
+      <p className="text-xs text-foreground-muted">
+        Also sharing EXP from this table
+      </p>
+      {members.map((m) => (
+        <div key={m.id} className="flex items-center justify-between text-sm">
+          <Link href={`/back-office/members/${m.id}`} className="text-teal-600 underline">
+            {m.adventurerName}
+          </Link>
+          <button
+            onClick={() => unlink.mutate({ sessionId, memberId: m.id })}
+            disabled={unlink.isPending}
+            className="text-xs text-foreground-muted underline"
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      {(link.error || unlink.error) && (
+        <p className="text-xs text-status-danger">
+          {link.error?.message ?? unlink.error?.message}
+        </p>
+      )}
+      {showSearch ? (
+        <div className="space-y-1">
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name or phone…"
+            className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-teal-500"
+          />
+          {query.trim() && (
+            <div className="max-h-40 space-y-1 overflow-y-auto">
+              {search.data
+                ?.filter((m) => !members.some((existing) => existing.id === m.id))
+                .map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => link.mutate({ sessionId, memberId: m.id })}
+                    disabled={link.isPending}
+                    className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-black/5"
+                  >
+                    <span>{m.adventurerName}</span>
+                    <span className="text-foreground-muted">{m.phone ?? m.memberCode}</span>
+                  </button>
+                ))}
+              {search.data?.length === 0 && (
+                <p className="px-2 py-1 text-xs text-foreground-muted">No match.</p>
+              )}
+            </div>
+          )}
+          <button
+            onClick={() => {
+              setShowSearch(false);
+              setQuery("");
+            }}
+            className="text-xs text-foreground-muted underline"
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button onClick={() => setShowSearch(true)} className="text-xs text-teal-600 underline">
+          + Add shared member
+        </button>
       )}
     </div>
   );

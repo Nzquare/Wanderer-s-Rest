@@ -78,6 +78,10 @@ interface ReceiptSnapshot {
   levelAfter?: number | null;
   rankNameAfter?: string | null;
   rankIconAfter?: string | null;
+  // Other members who shared in this bill's EXP (§shared EXP for many
+  // members at a table) — absent on receipts printed before this
+  // existed, same fallback as every other field here.
+  sharedExpSummaries?: { adventurerName: string; expAwarded: number }[];
   unlockedAchievements?: { nameEn: string }[];
   staff: string;
   closedAt: string;
@@ -163,6 +167,11 @@ function ReceiptBody({
                   ` · ${snapshot.rankIconAfter ?? "🎖️"} ${snapshot.rankNameAfter}`}
               </p>
             )}
+            {snapshot.sharedExpSummaries?.map((m) => (
+              <p key={m.adventurerName} className="text-xs text-foreground-muted">
+                Shared with {m.adventurerName}: +{m.expAwarded} EXP
+              </p>
+            ))}
           </>
         )}
       </div>
@@ -287,7 +296,12 @@ function ReceiptBody({
       </div>
       {snapshot.member && (
         <div className="border-t border-dashed border-border pt-2 text-center text-xs">
-          EXP earned: +{snapshot.expAwarded}
+          <p>EXP earned: +{snapshot.expAwarded}</p>
+          {snapshot.sharedExpSummaries?.map((m) => (
+            <p key={m.adventurerName}>
+              Shared with {m.adventurerName}: +{m.expAwarded}
+            </p>
+          ))}
         </div>
       )}
       {/* Was only shown on the on-screen "Quest Complete" banner further
@@ -440,6 +454,15 @@ export function ReceiptView({
             <p className="mt-1 text-sm font-medium text-foreground">
               Rank Up: {progression.rankAfter}!
             </p>
+          )}
+          {snapshot.sharedExpSummaries && snapshot.sharedExpSummaries.length > 0 && (
+            <div className="mt-3 space-y-0.5 border-t border-teal-500/30 pt-3 text-sm text-foreground-muted">
+              {snapshot.sharedExpSummaries.map((m) => (
+                <p key={m.adventurerName}>
+                  Shared with {m.adventurerName}: +{m.expAwarded} EXP
+                </p>
+              ))}
+            </div>
           )}
           {snapshot.unlockedAchievements && snapshot.unlockedAchievements.length > 0 && (
             <div className="mt-3 space-y-1 border-t border-teal-500/30 pt-3">

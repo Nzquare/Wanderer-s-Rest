@@ -88,6 +88,9 @@ const sessionInclude = {
   pricingType: true,
   package: true,
   member: true,
+  // Other members sharing this table's EXP (§shared EXP for many
+  // members at a table) — see TableSessionMember's own doc comment.
+  sharedMembers: { include: { member: true } },
   orders: {
     where: { status: "SUBMITTED" as const },
     // orderedBy is needed to label a reprinted kitchen ticket the same
@@ -1115,7 +1118,7 @@ export const sessionsRouter = router({
       return ctx.prisma.$transaction(async (tx) => {
         const session = await tx.tableSession.findUnique({
           where: { id: input.sessionId },
-          include: { table: { select: { code: true } }, member: true },
+          include: { table: { select: { code: true } } },
         });
         if (!session) throw new TRPCError({ code: "NOT_FOUND" });
         if (session.status !== "CLOSED" || session.paymentStatus !== "PAID") {
@@ -1160,47 +1163,67 @@ export const sessionsRouter = router({
           });
         }
 
+        // Reverses EXP for every member who actually got a grant from this
+        // bill, not just the primary member — with shared EXP (§shared EXP
+        // for many members at a table) a bill can have split its purchase
+        // EXP across several members' own ExpHistory rows, each of which
+        // needs its own reversal. Grouping by whoever has a positive grant
+        // on this session, rather than trusting a fixed member list, means
+        // this never drifts out of sync with however recordPayment actually
+        // awarded it.
         let expReversed = 0;
-        if (session.member && session.expAwarded > 0) {
-          const member = session.member;
+        if (session.expAwarded > 0) {
           const eligibleSpendAtPayment = Math.max(
             0,
             toNum(session.subtotalTableFee) +
               toNum(session.subtotalFoodDrink) -
               toNum(session.discountTotal),
           );
-          const newLifetimeExp = Math.max(0, member.lifetimeExp - session.expAwarded);
-          const newLifetimeSpending = Math.max(
-            0,
-            toNum(member.lifetimeSpending) - eligibleSpendAtPayment,
-          );
-
-          const [ranks, membershipSettings] = await Promise.all([
+          const [ranks, membershipSettings, grants] = await Promise.all([
             tx.rank.findMany({ orderBy: { order: "asc" } }),
             getSettings("membership", tx),
+            tx.expHistory.groupBy({
+              by: ["memberId"],
+              where: { sessionId: session.id, amount: { gt: 0 } },
+              _sum: { amount: true },
+            }),
           ]);
-          const after = computeProgression(newLifetimeExp, membershipSettings.expPerLevel, ranks);
+          for (const grant of grants) {
+            const amount = grant._sum.amount ?? 0;
+            if (amount <= 0) continue;
+            const member = await tx.member.findUnique({ where: { id: grant.memberId } });
+            if (!member) continue;
+            const newLifetimeExp = Math.max(0, member.lifetimeExp - amount);
+            // Only the primary member's lifetime spending was ever
+            // incremented at payment time (checkout.recordPayment) — a
+            // shared member's own spending total is untouched either way.
+            const isPrimary = session.memberId === member.id;
+            const newLifetimeSpending = isPrimary
+              ? Math.max(0, toNum(member.lifetimeSpending) - eligibleSpendAtPayment)
+              : toNum(member.lifetimeSpending);
+            const after = computeProgression(newLifetimeExp, membershipSettings.expPerLevel, ranks);
 
-          await tx.member.update({
-            where: { id: member.id },
-            data: {
-              lifetimeExp: newLifetimeExp,
-              lifetimeSpending: newLifetimeSpending,
-              rankId: after.rank.id,
-            },
-          });
-          await tx.expHistory.create({
-            data: {
-              memberId: member.id,
-              sessionId: session.id,
-              amount: -session.expAwarded,
-              reason: "REFUND",
-              staffId: assignedStaff.id,
-              lifetimeExpAfter: newLifetimeExp,
-              note: input.reason,
-            },
-          });
-          expReversed = session.expAwarded;
+            await tx.member.update({
+              where: { id: member.id },
+              data: {
+                lifetimeExp: newLifetimeExp,
+                lifetimeSpending: newLifetimeSpending,
+                rankId: after.rank.id,
+              },
+            });
+            await tx.expHistory.create({
+              data: {
+                memberId: member.id,
+                sessionId: session.id,
+                amount: -amount,
+                reason: "REFUND",
+                staffId: assignedStaff.id,
+                lifetimeExpAfter: newLifetimeExp,
+                note: input.reason,
+              },
+            });
+            expReversed += amount;
+          }
         }
 
         await tx.tableSession.update({
@@ -1246,7 +1269,8 @@ export const sessionsRouter = router({
       if (session.memberId) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "A member is already linked — unlink first (§23: one member per table).",
+          message:
+            "A member is already linked — unlink first (§23: one primary member per table; use Add shared member for others earning EXP alongside them).",
         });
       }
       await ctx.prisma.tableSession.update({
@@ -1272,6 +1296,70 @@ export const sessionsRouter = router({
       await ctx.prisma.tableSession.update({
         where: { id: input.sessionId },
         data: { memberId: null },
+      });
+      return { ok: true };
+    }),
+
+  /**
+   * Links another member to the table so they also earn a share of this
+   * bill's EXP at checkout (§shared EXP for many members at a table) — a
+   * group of friends playing together, not just whoever's linked as the
+   * primary member. Doesn't touch promotions/benefit eligibility or
+   * lifetime spending; those stay keyed on the primary `member` alone.
+   * See checkout.recordPayment for the actual even split.
+   */
+  linkSharedMember: staffProcedure
+    .input(z.object({ sessionId: z.string(), memberId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const session = await ctx.prisma.tableSession.findUnique({
+        where: { id: input.sessionId },
+      });
+      if (!session) throw new TRPCError({ code: "NOT_FOUND" });
+      if (session.paymentStatus === "PAID") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Session already paid." });
+      }
+      if (session.memberId === input.memberId) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "That member is already the primary member linked to this table.",
+        });
+      }
+      const member = await ctx.prisma.member.findUnique({ where: { id: input.memberId } });
+      if (!member || member.status !== "ACTIVE") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Select a valid active member." });
+      }
+      const existing = await ctx.prisma.tableSessionMember.findUnique({
+        where: { sessionId_memberId: { sessionId: session.id, memberId: input.memberId } },
+      });
+      if (existing) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "That member is already sharing EXP at this table.",
+        });
+      }
+      await ctx.prisma.tableSessionMember.create({
+        data: { sessionId: session.id, memberId: input.memberId },
+      });
+      return { ok: true };
+    }),
+
+  unlinkSharedMember: staffProcedure
+    .input(z.object({ sessionId: z.string(), memberId: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const session = await ctx.prisma.tableSession.findUnique({
+        where: { id: input.sessionId },
+      });
+      if (!session) throw new TRPCError({ code: "NOT_FOUND" });
+      // Same reasoning as unlinkMember — a later refund reads this
+      // session's shared members at refund time (checkout.recordPayment's
+      // ExpHistory rows are what actually get reversed, but removing the
+      // link afterward would make the table's own "who shared" display
+      // misleading for a bill that was genuinely split with them).
+      if (session.paymentStatus === "PAID") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Session already paid." });
+      }
+      await ctx.prisma.tableSessionMember.deleteMany({
+        where: { sessionId: input.sessionId, memberId: input.memberId },
       });
       return { ok: true };
     }),

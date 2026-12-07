@@ -553,6 +553,10 @@ export function CheckoutClient({
               ? { id: preview.memberPreview.id, adventurerName: preview.memberPreview.adventurerName }
               : null
           }
+          sharedMembers={preview.sharedMemberPreviews.map((m) => ({
+            id: m.id,
+            adventurerName: m.adventurerName,
+          }))}
           onChanged={() =>
             Promise.all([
               utils.checkout.getPreview.invalidate({ sessionId }),
@@ -564,18 +568,34 @@ export function CheckoutClient({
       </Card>
 
       {preview.memberPreview && (
-        <Card className="text-sm">
-          <p className="font-medium text-foreground">
-            {preview.memberPreview.adventurerName} will earn{" "}
-            <span className="text-teal-600">+{preview.memberPreview.projectedExp} EXP</span>
-          </p>
-          {preview.memberPreview.levelAfter > preview.memberPreview.levelBefore && (
-            <p className="text-foreground-muted">
-              Level {preview.memberPreview.levelBefore} → {preview.memberPreview.levelAfter}
-              {preview.memberPreview.rankAfter !== preview.memberPreview.rankBefore &&
-                ` · Rank up to ${preview.memberPreview.rankAfter}!`}
+        <Card className="space-y-2 text-sm">
+          <div>
+            <p className="font-medium text-foreground">
+              {preview.memberPreview.adventurerName} will earn{" "}
+              <span className="text-teal-600">+{preview.memberPreview.projectedExp} EXP</span>
             </p>
-          )}
+            {preview.memberPreview.levelAfter > preview.memberPreview.levelBefore && (
+              <p className="text-foreground-muted">
+                Level {preview.memberPreview.levelBefore} → {preview.memberPreview.levelAfter}
+                {preview.memberPreview.rankAfter !== preview.memberPreview.rankBefore &&
+                  ` · Rank up to ${preview.memberPreview.rankAfter}!`}
+              </p>
+            )}
+          </div>
+          {preview.sharedMemberPreviews.map((m) => (
+            <div key={m.id} className="border-t border-border pt-2">
+              <p className="font-medium text-foreground">
+                {m.adventurerName} will earn{" "}
+                <span className="text-teal-600">+{m.projectedExp} EXP</span>
+              </p>
+              {m.levelAfter > m.levelBefore && (
+                <p className="text-foreground-muted">
+                  Level {m.levelBefore} → {m.levelAfter}
+                  {m.rankAfter !== m.rankBefore && ` · Rank up to ${m.rankAfter}!`}
+                </p>
+              )}
+            </div>
+          ))}
         </Card>
       )}
 
