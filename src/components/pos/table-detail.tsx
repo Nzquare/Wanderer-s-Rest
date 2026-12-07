@@ -16,6 +16,7 @@ import { printQrSlip } from "@/lib/thermal-print";
 import { OrderList } from "./order-list";
 import { GameLogPanel } from "./game-log-panel";
 import { SplitBillModal } from "./split-bill-modal";
+import { MoveTableModal } from "./move-table-modal";
 import { StartPlayingPanel } from "./start-playing-panel";
 import { PromotionPicker } from "./promotion-picker";
 import { cn } from "@/lib/cn";
@@ -481,6 +482,7 @@ export function TableDetail({
   // ignores this entirely.
   const [staffTab, setStaffTab] = useState<"table" | "order">("table");
   const [splitOpen, setSplitOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState("");
   const [voidStaffId, setVoidStaffId] = useState("");
@@ -689,6 +691,11 @@ export function TableDetail({
                 {(session.status === "OPEN" || session.status === "PAUSED") && (
                   <Button variant="outline" onClick={() => setSplitOpen(true)}>
                     Split bill
+                  </Button>
+                )}
+                {(session.status === "OPEN" || session.status === "PAUSED") && (
+                  <Button variant="outline" onClick={() => setMoveOpen(true)}>
+                    Move Table
                   </Button>
                 )}
                 <Button variant="danger" onClick={() => setVoidOpen((v) => !v)}>
@@ -915,6 +922,16 @@ export function TableDetail({
             />
           );
 
+          const moveTableModal = (
+            <MoveTableModal
+              open={moveOpen}
+              onClose={() => setMoveOpen(false)}
+              sessionId={session.id}
+              currentTableId={tableId}
+              basePath={basePath}
+            />
+          );
+
           if (twoColumn) {
             return (
               <>
@@ -935,6 +952,7 @@ export function TableDetail({
                   </div>
                 </div>
                 {splitBillModal}
+                {moveTableModal}
               </>
             );
           }
@@ -985,6 +1003,7 @@ export function TableDetail({
                 )}
               </div>
               {splitBillModal}
+              {moveTableModal}
             </>
           );
         })()
