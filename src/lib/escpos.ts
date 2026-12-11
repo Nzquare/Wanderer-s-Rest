@@ -126,6 +126,26 @@ class EscposBuilder {
     return this;
   }
 
+  /** Same as line(str), except text containing Thai characters is
+   * rendered as a small raster image instead of plain ESC/POS text bytes
+   * (§Thai note garbling on the kitchen ticket) — this command set's
+   * "UTF-8 text" (see this file's own top-of-file doc comment) is really
+   * however the specific printer model's selected codepage decodes those
+   * bytes, which on cheap thermal printers is essentially never actually
+   * UTF-8. A customer- or staff-typed Thai note sent as plain text came
+   * out as garbled Latin-ish characters — each Thai character's
+   * multi-byte UTF-8 sequence decoded as several wrong single-byte
+   * glyphs. Rasterizing sidesteps codepages entirely, the same fix this
+   * file already uses for the café logo. ASCII-only text (the common
+   * case) is completely unaffected — still plain text, byte for byte. */
+  lineAuto(str: string, maxWidthPx: number): this {
+    if (!str) return this.line("");
+    if (!THAI_RE.test(str)) return this.line(str);
+    const raster = rasterizeTextLine(str, maxWidthPx);
+    if (!raster) return this.line(str); // Canvas unavailable — degrade to garbled text rather than drop the line.
+    return this.rasterImage(raster.widthBytes, raster.heightPx, raster.bits);
+  }
+
   build(): Uint8Array {
     const total = this.chunks.reduce((n, c) => n + c.length, 0);
     const out = new Uint8Array(total);
@@ -142,6 +162,19 @@ class EscposBuilder {
 function columnsFor(printerWidthMm: number): number {
   return printerWidthMm === 58 ? 32 : 48;
 }
+
+/** 576/384 dots is the standard 203dpi print width for 80mm/58mm paper —
+ * leaves a small margin either side rather than filling the printer's
+ * absolute maximum. Shared by the logo raster and lineAuto's Thai-text
+ * raster (§Thai note garbling on the kitchen ticket) — both need the
+ * same "how wide is the paper, in pixels" answer. */
+function pxWidthFor(printerWidthMm: number): number {
+  return printerWidthMm === 58 ? 320 : 480;
+}
+
+/** Thai script's Unicode block — anything in here can't safely go
+ * through this file's plain-text ESC/POS path (see lineAuto). */
+const THAI_RE = /[฀-๿]/;
 
 /** Whole baht, no decimals — matches every on-screen bill/receipt figure
  * in the app (all use .toFixed(0)), unlike this printer's own raw
@@ -240,6 +273,62 @@ async function rasterizeLogo(url: string, maxWidthPx: number): Promise<LogoRaste
   }
 }
 
+/**
+ * Renders one line of text as a 1-bit monochrome raster (see
+ * EscposBuilder.lineAuto) — same packing as rasterizeLogo, but with no
+ * image to load there's nothing async about it. Shrinks the font just
+ * enough to fit `maxWidthPx` for a long line, down to a floor, rather
+ * than silently clipping it.
+ */
+function rasterizeTextLine(text: string, maxWidthPx: number, fontPx = 28): LogoRaster | null {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  const margin = 4;
+  const minFontPx = 14;
+  let size = fontPx;
+  ctx.font = `${size}px sans-serif`;
+  while (ctx.measureText(text).width > maxWidthPx - margin * 2 && size > minFontPx) {
+    size -= 2;
+    ctx.font = `${size}px sans-serif`;
+  }
+  const textWidthPx = Math.min(maxWidthPx - margin * 2, Math.ceil(ctx.measureText(text).width));
+  const drawWidthPx = Math.max(1, textWidthPx + margin * 2);
+  // Raster rows are byte-packed, 8 pixels per byte — same rounding as
+  // rasterizeLogo.
+  const widthBytes = Math.ceil(drawWidthPx / 8);
+  const widthPx = widthBytes * 8;
+  const heightPx = Math.ceil(size * 1.4);
+
+  // Resizing the canvas clears both its pixel data and the context's
+  // drawing state (font included) — re-set what's needed after.
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, widthPx, heightPx);
+  ctx.fillStyle = "#000";
+  ctx.font = `${size}px sans-serif`;
+  ctx.textBaseline = "top";
+  ctx.fillText(text, margin, margin);
+  const { data } = ctx.getImageData(0, 0, widthPx, heightPx);
+
+  const bits = new Uint8Array(widthBytes * heightPx);
+  for (let y = 0; y < heightPx; y++) {
+    for (let xByte = 0; xByte < widthBytes; xByte++) {
+      let byte = 0;
+      for (let bit = 0; bit < 8; bit++) {
+        const x = xByte * 8 + bit;
+        const idx = (y * widthPx + x) * 4;
+        const luminance = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (luminance < 128) byte |= 0x80 >> bit;
+      }
+      bits[y * widthBytes + xByte] = byte;
+    }
+  }
+  return { widthBytes, heightPx, bits };
+}
+
 function formatMinutesShort(totalMinutes: number): string {
   const whole = Math.max(0, Math.round(totalMinutes));
   const h = Math.floor(whole / 60);
@@ -272,16 +361,23 @@ export function buildKitchenTicketEscpos(
   printerWidthMm: number,
 ): Uint8Array {
   const cols = columnsFor(printerWidthMm);
+  const maxWidthPx = pxWidthFor(printerWidthMm);
   const b = new EscposBuilder().init();
   entries.forEach((entry, i) => {
-    writeTicket(b, entry.ticket, entry.station, cols);
+    writeTicket(b, entry.ticket, entry.station, cols, maxWidthPx);
     b.feed(3).cut();
     if (i < entries.length - 1) b.feed(1);
   });
   return b.build();
 }
 
-function writeTicket(b: EscposBuilder, order: KitchenTicketOrder, station: string, cols: number) {
+function writeTicket(
+  b: EscposBuilder,
+  order: KitchenTicketOrder,
+  station: string,
+  cols: number,
+  maxWidthPx: number,
+) {
   const sourceLabel: Record<string, string> = {
     STAFF: "Staff order",
     CUSTOMER_QR: "Customer order",
@@ -311,7 +407,11 @@ function writeTicket(b: EscposBuilder, order: KitchenTicketOrder, station: strin
     b.bold(true).big(true).line(`${item.quantity}x ${item.nameEn}`).big(false).bold(false);
     for (const name of item.modifierNames) b.line(`  + ${name}`);
     for (const cs of item.comboSelections) b.line(`  ${cs.slotNameEn}: ${cs.nameEn}`);
-    if (item.notes) b.line(`  Note: ${item.notes}`);
+    // Thai-aware (§Thai note garbling on the kitchen ticket) — a
+    // customer or staff member types this note in whatever language
+    // they order in, often Thai, unlike every other field on this
+    // ticket (always nameEn).
+    if (item.notes) b.lineAuto(`  Note: ${item.notes}`, maxWidthPx);
   }
 
   if (order.cancelled) {
@@ -319,7 +419,7 @@ function writeTicket(b: EscposBuilder, order: KitchenTicketOrder, station: strin
   }
 
   if (order.notes) {
-    b.hr(cols, "-").line(`Order note: ${order.notes}`);
+    b.hr(cols, "-").lineAuto(`Order note: ${order.notes}`, maxWidthPx);
   }
 }
 
@@ -593,11 +693,7 @@ export async function buildReceiptEscpos(
 
   b.align("center");
   if (opts.logoUrl) {
-    // 576/384 dots is the standard 203dpi print width for 80mm/58mm
-    // paper — leaves a small margin either side rather than filling the
-    // printer's absolute maximum.
-    const maxWidthPx = opts.printerWidthMm === 58 ? 320 : 480;
-    const logo = await rasterizeLogo(opts.logoUrl, maxWidthPx);
+    const logo = await rasterizeLogo(opts.logoUrl, pxWidthFor(opts.printerWidthMm));
     if (logo) b.rasterImage(logo.widthBytes, logo.heightPx, logo.bits).feed(1);
   }
   b.bold(true)
