@@ -705,7 +705,14 @@ export function TableDetail({
             </Card>
           );
 
-          const startPlayingPanel = notStarted && (
+          // Quick Sale tables (walk-in/delivery — §walk-in customer
+          // shouldn't need to "open a table") are created already seated
+          // in this exact "not started" shape and stay there forever —
+          // there's no playtime to ever start for a counter sale, so the
+          // nudge to pick an hourly rate and start a timer would just be
+          // confusing clutter here, unlike a real table where it's a
+          // genuine pending decision.
+          const startPlayingPanel = notStarted && table.kind === "STANDARD" && (
             <StartPlayingPanel sessionId={session.id} tableId={tableId} />
           );
 

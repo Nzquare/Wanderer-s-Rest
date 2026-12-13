@@ -86,6 +86,23 @@ export const tablesRouter = router({
       const prefix = input.kind === "WALK_IN" ? "W" : "D";
       const label = input.kind === "WALK_IN" ? "Walk-in" : "Delivery";
 
+      // Neither kind ever represents actual table/game time (§walk-in
+      // customer shouldn't need to "open a table") — the session is
+      // created right here instead of waiting for someone to fill out
+      // OpenTableForm's player-count/pricing-type picker on the table's
+      // own page, in the exact same "seated, not playing" shape
+      // sessions.openTable's own startPlaying=false path uses: zero
+      // table fee, nothing but a bill to ring up. Same shift requirement
+      // openTable enforces — a Quick Sale's orders/payment need to fall
+      // inside some shift's accountability too.
+      const openShift = await ctx.prisma.shift.findFirst({ where: { status: "OPEN" } });
+      if (!openShift) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Open a shift before starting a Quick Sale.",
+        });
+      }
+
       for (let attempt = 0; attempt < 5; attempt++) {
         const active = await ctx.prisma.restaurantTable.findMany({
           where: { kind: input.kind, active: true },
@@ -100,14 +117,40 @@ export const tablesRouter = router({
         while (used.has(n)) n++;
 
         try {
-          return await ctx.prisma.restaurantTable.create({
-            data: {
-              code: `${prefix}${n}`,
-              name: `${label} ${n}`,
-              capacity: 8,
-              kind: input.kind,
-              sortOrder: 0,
-            },
+          return await ctx.prisma.$transaction(async (tx) => {
+            const table = await tx.restaurantTable.create({
+              data: {
+                code: `${prefix}${n}`,
+                name: `${label} ${n}`,
+                capacity: 8,
+                kind: input.kind,
+                status: "PAUSED",
+                sortOrder: 0,
+              },
+            });
+            const now = new Date();
+            await tx.tableSession.create({
+              data: {
+                tableId: table.id,
+                status: "PAUSED",
+                startTime: now,
+                playerCount: 1,
+                createdById: ctx.staff.id,
+                createdByNameSnapshot: ctx.staff.displayName ?? ctx.staff.name,
+                players: {
+                  create: [
+                    {
+                      label: "Player 1",
+                      startTime: now,
+                      pausedAt: now,
+                      status: "PAUSED",
+                      addedById: ctx.staff.id,
+                    },
+                  ],
+                },
+              },
+            });
+            return table;
           });
         } catch (err) {
           const isUniqueConflict =

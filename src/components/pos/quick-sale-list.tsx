@@ -120,8 +120,9 @@ export function QuickSaleList({ basePath }: { basePath: "/cashier" | "/staff" })
         <div className="space-y-3">
           <p className="text-base font-semibold text-foreground">New Quick Sale</p>
           <p className="text-sm text-foreground-muted">
-            Not tied to a table — pick the type, then start it like any
-            table (players, pricing, orders).
+            Not tied to a table — pick the type and it opens straight to
+            ordering, ready to ring up. No player count or pricing type to
+            fill in first.
           </p>
           {createQuickSale.error && (
             <p className="text-sm text-status-danger">{createQuickSale.error.message}</p>
