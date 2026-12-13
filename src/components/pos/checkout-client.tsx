@@ -20,6 +20,21 @@ type RouterOutputs = inferRouterOutputs<AppRouter>;
 type CheckoutResult = RouterOutputs["checkout"]["recordPayment"];
 type CategoryGroup = RouterOutputs["checkout"]["getPreview"]["itemsByCategory"][number];
 
+/** "Regular 1 · Student 1" — headcount per pricing type (§indicate how
+ * many players per pricing type on the bill), not just the total player
+ * count. Counts in first-seen order rather than alphabetically, so it
+ * reads in the same order players were added to the table. */
+function pricingTypeCounts(lines: { pricingTypeName?: string | null }[]): string {
+  const order: string[] = [];
+  const counts = new Map<string, number>();
+  for (const l of lines) {
+    const name = l.pricingTypeName ?? "Other";
+    if (!counts.has(name)) order.push(name);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return order.map((name) => `${name} ${counts.get(name)}`).join(" · ");
+}
+
 /**
  * Order items grouped by their menu category — Drinks, Snacks, Goods,
  * whatever categories exist — each its own subtotal line, instead of one
@@ -353,6 +368,11 @@ export function CheckoutClient({
             <span>{showAllDay ? "All day" : "Playtime"}</span>
             <span>฿{preview.bill.subtotalTableFee.toFixed(0)}</span>
           </div>
+          {preview.tableFeeLines.length > 1 && (
+            <p className="pl-3 text-xs text-foreground-muted">
+              {pricingTypeCounts(preview.tableFeeLines)}
+            </p>
+          )}
           {isHourly &&
             preview.tableFeeLines.length > 1 &&
             preview.tableFeeLines.map((line, i) => (
@@ -465,6 +485,9 @@ export function CheckoutClient({
               <span>{showAllDay ? "All day" : "Playtime"}</span>
               <span>฿{preview.bill.subtotalTableFee.toFixed(0)}</span>
             </div>
+            {preview.tableFeeLines.length > 1 && (
+              <p className="pl-2 text-xs">{pricingTypeCounts(preview.tableFeeLines)}</p>
+            )}
             {isHourly &&
               preview.tableFeeLines.length > 1 &&
               preview.tableFeeLines.map((line, i) => (

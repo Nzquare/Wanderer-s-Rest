@@ -338,6 +338,21 @@ function formatMinutesShort(totalMinutes: number): string {
   return `${h}h ${m}m`;
 }
 
+/** "Regular 1 - Student 1" — headcount per pricing type (§indicate how
+ * many players per pricing type on the bill), not just the total player
+ * count. Counts in first-seen order rather than alphabetically, so it
+ * reads in the same order players were added to the table. */
+function pricingTypeCounts(lines: { pricingTypeName?: string | null }[]): string {
+  const order: string[] = [];
+  const counts = new Map<string, number>();
+  for (const l of lines) {
+    const name = l.pricingTypeName ?? "Other";
+    if (!counts.has(name)) order.push(name);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return order.map((name) => `${name} ${counts.get(name)}`).join(" - ");
+}
+
 /** Whole hours only, for the receipt's playtime display — more than 15
  * minutes past the hour mark rounds up to the next hour, matching how
  * staff think about it ("just over 2 hours, call it 3") rather than
@@ -494,6 +509,9 @@ export function buildInvoiceEscpos(
     .hr(cols, "=");
 
   b.line(row(snapshot.showAllDay ? "All day" : "Playtime", money(snapshot.bill.subtotalTableFee), cols));
+  if (snapshot.tableFeeLines.length > 1) {
+    b.line(`  ${pricingTypeCounts(snapshot.tableFeeLines)}`);
+  }
   if (snapshot.isHourly && snapshot.tableFeeLines.length > 1) {
     snapshot.tableFeeLines.forEach((line, i) => {
       const label = `  P${i + 1}${line.pricingTypeName ? ` (${line.pricingTypeName})` : ""}`;
@@ -739,6 +757,9 @@ export async function buildReceiptEscpos(
         ? `${playtimeWithName} ${formatPlaytimeHours(playtimeMinutes)}`
         : playtimeWithName;
     b.line(row(playtimeLabel, money(snapshot.bill.subtotalTableFee), cols));
+    if (snapshot.tableFeeLines && snapshot.tableFeeLines.length > 1) {
+      b.line(`  ${pricingTypeCounts(snapshot.tableFeeLines)}`);
+    }
     if (snapshot.isHourly && snapshot.tableFeeLines && snapshot.tableFeeLines.length > 1) {
       snapshot.tableFeeLines.forEach((l, i) => {
         const label = `  P${i + 1}${l.pricingTypeName ? ` (${l.pricingTypeName})` : ""}`;

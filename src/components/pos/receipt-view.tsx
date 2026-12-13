@@ -15,6 +15,21 @@ function formatPlaytimeHours(totalMinutes: number): string {
   return `${h}h`;
 }
 
+/** "Regular 1 · Student 1" — headcount per pricing type (§indicate how
+ * many players per pricing type on the bill), not just the total player
+ * count. Counts in first-seen order rather than alphabetically, so it
+ * reads in the same order players were added to the table. */
+function pricingTypeCounts(lines: { pricingTypeName?: string | null }[]): string {
+  const order: string[] = [];
+  const counts = new Map<string, number>();
+  for (const l of lines) {
+    const name = l.pricingTypeName ?? "Other";
+    if (!counts.has(name)) order.push(name);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return order.map((name) => `${name} ${counts.get(name)}`).join(" · ");
+}
+
 interface ReceiptSnapshot {
   receiptNumber: string;
   table: { code: string; name: string };
@@ -130,6 +145,13 @@ function ReceiptBody({
     !showAllDay && playtimeMinutes != null
       ? `${playtimeWithName} ${formatPlaytimeHours(playtimeMinutes)}`
       : playtimeWithName;
+  // "Regular 1 · Student 1" next to the player count — only worth
+  // showing once there's more than one player, same guard as the
+  // per-player fee breakdown below.
+  const pricingCountsLabel =
+    snapshot.tableFeeLines && snapshot.tableFeeLines.length > 1
+      ? pricingTypeCounts(snapshot.tableFeeLines)
+      : null;
 
   return (
     <>
@@ -150,6 +172,9 @@ function ReceiptBody({
         <p>
           Table {snapshot.table.code} · {snapshot.players} player(s)
         </p>
+        {pricingCountsLabel && (
+          <p className="text-xs text-foreground-muted">{pricingCountsLabel}</p>
+        )}
         <p className="text-xs text-foreground-muted">Staff: {snapshot.staff}</p>
         {snapshot.member && (
           <>
