@@ -419,6 +419,14 @@ export const sessionsRouter = router({
                 pausedAt: input.startPlaying ? null : now,
                 status: input.startPlaying ? ("ACTIVE" as const) : ("PAUSED" as const),
                 addedById: ctx.staff.id,
+                // Explicit on every player from the start (§player
+                // starting time shows the wrong pricing type), not left
+                // to fall back to the table's own type — PlayerRow's own
+                // per-player picker always shows one of the real pricing
+                // types, never a blank/inherited one, so the player row
+                // needs a real id here to actually match what's picked,
+                // not just session.pricingTypeId.
+                pricingTypeId: input.startPlaying ? pricingTypeId : undefined,
               })),
             },
           },
@@ -837,6 +845,14 @@ export const sessionsRouter = router({
                 accumulatedPausedMs:
                   p.accumulatedPausedMs +
                   BigInt(Math.max(0, now.getTime() - p.pausedAt!.getTime())),
+                // Same as openTable's own immediate-start path (§player
+                // starting time shows the wrong pricing type) — every
+                // player gets the chosen type explicitly, not left null
+                // to just inherit the session's, so PlayerRow's own
+                // per-player picker actually shows what was picked
+                // instead of defaulting to whichever pricing type
+                // happens to list first.
+                pricingTypeId: input.pricingTypeId,
               },
             }),
           ),

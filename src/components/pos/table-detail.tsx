@@ -47,6 +47,7 @@ function PlayerRow({
   locked,
   notStarted,
   pricingTypes,
+  sessionPricingTypeId,
 }: {
   player: {
     id: string;
@@ -67,6 +68,14 @@ function PlayerRow({
    * action, which resumes everyone together. */
   notStarted: boolean;
   pricingTypes: { id: string; name: string }[];
+  /** Fallback for the picker below when a player's own pricingTypeId is
+   * null (§player starting time shows the wrong pricing type) — every
+   * player gets an explicit type as of openTable/startPlaying, but a
+   * session created before that fix can still have one unset, in which
+   * case it's billed at the session's own type (same fallback
+   * computeTableFee itself uses) and should visibly show that, not just
+   * whichever pricing type happens to list first in the dropdown. */
+  sessionPricingTypeId: string | null;
 }) {
   const utils = trpc.useUtils();
   const invalidate = () =>
@@ -209,7 +218,7 @@ function PlayerRow({
               — staff picks explicitly for every player instead. */}
           {!locked && (
             <select
-              value={player.pricingTypeId ?? ""}
+              value={player.pricingTypeId ?? sessionPricingTypeId ?? ""}
               disabled={updatePricingType.isPending}
               onChange={(e) =>
                 updatePricingType.mutate({
@@ -805,6 +814,7 @@ export function TableDetail({
                     locked={locked}
                     notStarted={notStarted}
                     pricingTypes={pricingTypes ?? []}
+                    sessionPricingTypeId={session.pricingTypeId}
                     player={{
                       id: p.id,
                       label: p.label,
