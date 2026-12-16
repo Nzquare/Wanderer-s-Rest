@@ -203,7 +203,7 @@ function ReceiptBody({
       <div className="border-t border-dashed border-border pt-2 space-y-1">
         <div className="flex justify-between">
           <span>{playtimeLabel}</span>
-          <span>฿{snapshot.bill.subtotalTableFee.toFixed(0)}</span>
+          <span>฿{snapshot.bill.subtotalTableFee.toFixed(2)}</span>
         </div>
         {isHourly &&
           snapshot.tableFeeLines && snapshot.tableFeeLines.length > 1 &&
@@ -214,7 +214,7 @@ function ReceiptBody({
                 {line.pricingTypeName ? ` (${line.pricingTypeName})` : ""}{" "}
                 {line.cappedAtDailyCap ? "All day" : formatPlaytimeHours(line.billableMinutes)}
               </span>
-              <span>฿{line.fee.toFixed(0)}</span>
+              <span>฿{line.fee.toFixed(2)}</span>
             </div>
           ))}
         {snapshot.itemsByCategory ? (
@@ -222,14 +222,14 @@ function ReceiptBody({
             <div key={group.categoryId} className="space-y-1">
               <div className="flex justify-between">
                 <span>{group.categoryName}</span>
-                <span>฿{group.subtotal.toFixed(0)}</span>
+                <span>฿{group.subtotal.toFixed(2)}</span>
               </div>
               {group.items.map((item) => (
                 <div key={item.id} className="flex justify-between pl-2 text-[11px] text-foreground-muted">
                   <span>
                     {item.quantity}× {item.nameEn}
                   </span>
-                  <span>฿{item.lineTotal.toFixed(0)}</span>
+                  <span>฿{item.lineTotal.toFixed(2)}</span>
                 </div>
               ))}
             </div>
@@ -238,21 +238,21 @@ function ReceiptBody({
           <>
             <div className="flex justify-between">
               <span>Food/drink</span>
-              <span>฿{snapshot.bill.subtotalFoodDrink.toFixed(0)}</span>
+              <span>฿{snapshot.bill.subtotalFoodDrink.toFixed(2)}</span>
             </div>
             {snapshot.foodDrinkItems?.map((item) => (
               <div key={item.id} className="flex justify-between pl-2 text-[11px] text-foreground-muted">
                 <span>
                   {item.quantity}× {item.nameEn}
                 </span>
-                <span>฿{item.lineTotal.toFixed(0)}</span>
+                <span>฿{item.lineTotal.toFixed(2)}</span>
               </div>
             ))}
           </>
         )}
         <div className="flex justify-between border-t border-dashed border-border pt-1 font-semibold">
           <span>Subtotal</span>
-          <span>฿{(snapshot.bill.subtotalTableFee + snapshot.bill.subtotalFoodDrink).toFixed(0)}</span>
+          <span>฿{(snapshot.bill.subtotalTableFee + snapshot.bill.subtotalFoodDrink).toFixed(2)}</span>
         </div>
         {/* A redeemed free item is a separate gift (§Free item
             redemptions), and an EXP_BONUS grants EXP not money (§Award
@@ -277,43 +277,43 @@ function ReceiptBody({
           .map((d, i) => (
             <div key={i} className="flex justify-between text-status-danger">
               <span>{d.label}</span>
-              <span>-฿{d.amount.toFixed(0)}</span>
+              <span>-฿{d.amount.toFixed(2)}</span>
             </div>
           ))}
         {snapshot.bill.serviceChargeAmount > 0 && (
           <div className="flex justify-between">
             <span>Service charge</span>
-            <span>฿{snapshot.bill.serviceChargeAmount.toFixed(0)}</span>
+            <span>฿{snapshot.bill.serviceChargeAmount.toFixed(2)}</span>
           </div>
         )}
         {snapshot.bill.taxAmount > 0 && (
           <div className="flex justify-between">
             <span>Tax</span>
-            <span>฿{snapshot.bill.taxAmount.toFixed(0)}</span>
+            <span>฿{snapshot.bill.taxAmount.toFixed(2)}</span>
           </div>
         )}
       </div>
       <div className="border-t border-dashed border-border pt-2 flex justify-between font-semibold">
         <span>Total</span>
-        <span>฿{snapshot.bill.total.toFixed(0)}</span>
+        <span>฿{snapshot.bill.total.toFixed(2)}</span>
       </div>
       <div className="border-t border-dashed border-border pt-2 space-y-1">
         {snapshot.payments.map((p, i) => (
           <div key={i}>
             <div className="flex justify-between">
               <span>{p.method}</span>
-              <span>฿{p.amount.toFixed(0)}</span>
+              <span>฿{p.amount.toFixed(2)}</span>
             </div>
             {p.cashReceived != null && (
               <div className="flex justify-between pl-2 text-[11px] text-foreground-muted">
                 <span>Received</span>
-                <span>฿{p.cashReceived.toFixed(0)}</span>
+                <span>฿{p.cashReceived.toFixed(2)}</span>
               </div>
             )}
             {p.change != null && p.change > 0 && (
               <div className="flex justify-between pl-2 text-[11px] text-foreground-muted">
                 <span>Change</span>
-                <span>฿{p.change.toFixed(0)}</span>
+                <span>฿{p.change.toFixed(2)}</span>
               </div>
             )}
           </div>
