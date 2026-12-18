@@ -21,7 +21,7 @@ function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
 type Promotion = {
   id: string;
   name: string;
-  type: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_ITEM" | "EXP_BONUS";
+  type: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_ITEM" | "EXP_BONUS" | "FREE_PLAYTIME";
   value: number;
   rewardMenuItemId: string | null;
   rewardMenuItemName: string | null;
@@ -49,7 +49,9 @@ function summaryLine(promotion: Promotion): string {
       ? `฿${promotion.value} off`
       : promotion.type === "EXP_BONUS"
         ? `+${promotion.value} EXP`
-        : `Free: ${promotion.rewardMenuItemName ?? "no item chosen"}`;
+        : promotion.type === "FREE_PLAYTIME"
+          ? `${promotion.value}h free playtime`
+          : `Free: ${promotion.rewardMenuItemName ?? "no item chosen"}`;
 }
 
 /** Flat "Category — Item" dropdown built from the same data the order screen uses. */
@@ -150,6 +152,7 @@ function PromotionDetailsModal({
               <option value="FIXED_AMOUNT">฿ fixed off</option>
               <option value="FREE_ITEM">Free item / goods</option>
               <option value="EXP_BONUS">Award EXP</option>
+              <option value="FREE_PLAYTIME">Free playtime</option>
             </select>
           </div>
           {promotion.type === "FREE_ITEM" ? (
@@ -165,10 +168,15 @@ function PromotionDetailsModal({
           ) : (
             <div>
               <label className="text-xs text-foreground-muted">
-                {promotion.type === "EXP_BONUS" ? "EXP amount" : "Value"}
+                {promotion.type === "EXP_BONUS"
+                  ? "EXP amount"
+                  : promotion.type === "FREE_PLAYTIME"
+                    ? "Hours free"
+                    : "Value"}
               </label>
               <TextInput
                 type="number"
+                step={promotion.type === "FREE_PLAYTIME" ? "0.5" : undefined}
                 defaultValue={promotion.value}
                 onBlur={(e) => {
                   const n = Number(e.target.value);
@@ -179,6 +187,13 @@ function PromotionDetailsModal({
                 <p className="mt-1 text-xs text-foreground-muted">
                   Requires a member linked to the table — there&apos;s no one to credit
                   otherwise.
+                </p>
+              )}
+              {promotion.type === "FREE_PLAYTIME" && (
+                <p className="mt-1 text-xs text-foreground-muted">
+                  Converted to ฿ at checkout using the table&apos;s actual hourly rate — only
+                  discounts playtime, never food/drink, and never more than what&apos;s actually
+                  been charged for playtime so far.
                 </p>
               )}
             </div>
@@ -386,6 +401,7 @@ function CreatePromotionForm() {
           <option value="FIXED_AMOUNT">฿ fixed off</option>
           <option value="FREE_ITEM">Free item / goods</option>
           <option value="EXP_BONUS">Award EXP</option>
+          <option value="FREE_PLAYTIME">Free playtime</option>
         </select>
       </div>
       {isFreeItem ? (
@@ -396,14 +412,25 @@ function CreatePromotionForm() {
       ) : (
         <div className="w-24">
           <label className="text-xs text-foreground-muted">
-            {type === "EXP_BONUS" ? "EXP amount" : "Value"}
+            {type === "EXP_BONUS" ? "EXP amount" : type === "FREE_PLAYTIME" ? "Hours free" : "Value"}
           </label>
-          <TextInput type="number" value={value} onChange={(e) => setValue(e.target.value)} />
+          <TextInput
+            type="number"
+            step={type === "FREE_PLAYTIME" ? "0.5" : undefined}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
         </div>
       )}
       {type === "EXP_BONUS" && (
         <p className="w-full text-xs text-foreground-muted">
           Requires a member linked to the table — there&apos;s no one to credit otherwise.
+        </p>
+      )}
+      {type === "FREE_PLAYTIME" && (
+        <p className="w-full text-xs text-foreground-muted">
+          Converted to ฿ at checkout using the table&apos;s actual hourly rate — only discounts
+          playtime, never food/drink.
         </p>
       )}
       {create.error && <p className="w-full text-xs text-status-danger">{create.error.message}</p>}

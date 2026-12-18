@@ -13,7 +13,8 @@ export type DiscountType =
   | "FREE_ITEM"
   | "ACHIEVEMENT_BENEFIT"
   | "SPECIAL_PRICE"
-  | "EXP_BONUS";
+  | "EXP_BONUS"
+  | "FREE_PLAYTIME";
 
 export interface PromotionConfig {
   id: string;
@@ -23,7 +24,9 @@ export interface PromotionConfig {
    * For FREE_ITEM this is resolved by the caller from the reward item's
    * live price before eligibility/amount checks run — the stored Promotion
    * row doesn't carry a meaningful `value` for this type (see checkout.ts's
-   * toPromotionConfig).
+   * toPromotionConfig). FREE_PLAYTIME is resolved the same way, from the
+   * table's current hourly rate — the stored Promotion row's `value` is a
+   * number of hours, not money, until toPromotionConfig converts it.
    */
   value: number;
   /** Set only for type FREE_ITEM — which menu item this promotion redeems. */
@@ -80,6 +83,11 @@ export function isPromotionEligible(
   // whatever they did or didn't separately order, so there's no "was it
   // actually ordered" check here.
   if (promo.type === "FREE_ITEM" && !promo.rewardMenuItemId) return false;
+  // FREE_PLAYTIME (§Free playtime promotion) is meaningless on a table
+  // that isn't billed hourly (FIXED/PACKAGE pricing, or no rate
+  // configured) — toPromotionConfig resolves `value` to 0 in that case,
+  // same signal FREE_ITEM's missing-reward check above uses.
+  if (promo.type === "FREE_PLAYTIME" && promo.value <= 0) return false;
   // EXP_BONUS (§Award EXP as promotion) is meaningless with no member to
   // credit — hard requirement regardless of whether Members only happens
   // to be checked, same reasoning as FREE_ITEM's reward-item check above.
@@ -115,8 +123,12 @@ export function computeDiscountAmount(
     case "ACHIEVEMENT_BENEFIT":
     case "FREE_ITEM":
     case "SPECIAL_PRICE":
-      // For FREE_ITEM/SPECIAL_PRICE the caller passes the resolved item
-      // price as `promo.value` (or as baseAmount) — same clamp applies.
+    case "FREE_PLAYTIME":
+      // For FREE_ITEM/SPECIAL_PRICE/FREE_PLAYTIME the caller passes the
+      // resolved ฿ amount as `promo.value` (or as baseAmount) — same
+      // clamp applies. FREE_PLAYTIME's caller also passes the table-fee
+      // portion specifically as baseAmount, not the whole bill (§Free
+      // playtime promotion), so this never discounts food/drink.
       return round2(Math.min(baseAmount, promo.value));
     default:
       return 0;

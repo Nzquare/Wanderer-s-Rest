@@ -99,7 +99,9 @@ export function PromotionPicker({
                 ? `฿${p.value} off`
                 : p.type === "EXP_BONUS"
                   ? `+${p.value} EXP`
-                  : `free: ${p.rewardMenuItemName ?? "item"}`}
+                  : p.type === "FREE_PLAYTIME"
+                    ? `${p.value}h free playtime`
+                    : `free: ${p.rewardMenuItemName ?? "item"}`}
             {/* FREE_ITEM already reads "free: Potion" above, and EXP_BONUS
                 already reads "+50 EXP" — a "save ฿80" suffix on top of
                 either frames it as a money discount, which neither is.

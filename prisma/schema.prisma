@@ -721,6 +721,16 @@ enum DiscountType {
   // direct benefit grant), so it needed no new apply path — just this
   // type plus the checkout-side handling for what "applying" it means.
   EXP_BONUS
+  // Free playtime, e.g. "1 hour free" (§Free playtime promotion) —
+  // `value` is read as a number of HOURS, not money (same reused-field
+  // idea as EXP_BONUS), so it stays accurate however the table's hourly
+  // rate changes later instead of freezing today's ฿ amount at creation
+  // time. Resolved to a ฿ amount at checkout from the table's actual
+  // rate (checkout.toPromotionConfig), then clamped to the table-fee
+  // portion of the bill specifically — it can discount playtime, never
+  // food/drink, and never more than what's actually been charged for
+  // playtime so far.
+  FREE_PLAYTIME
 }
 
 model Promotion {
