@@ -721,12 +721,14 @@ enum DiscountType {
   // direct benefit grant), so it needed no new apply path — just this
   // type plus the checkout-side handling for what "applying" it means.
   EXP_BONUS
-  // Free playtime, e.g. "1 hour free" (§Free playtime promotion) —
-  // `value` is read as a number of HOURS, not money (same reused-field
-  // idea as EXP_BONUS), so it stays accurate however the table's hourly
-  // rate changes later instead of freezing today's ฿ amount at creation
-  // time. Resolved to a ฿ amount at checkout from the table's actual
-  // rate (checkout.toPromotionConfig), then clamped to the table-fee
+  // Free playtime, e.g. "1 hour free" or "free D&D session" (§Free
+  // playtime promotion) — `value` is read as a number of HOURS on an
+  // hourly-billed table, or whole SESSIONS on a flat-priced one (D&D,
+  // say), not money (same reused-field idea as EXP_BONUS), so it stays
+  // accurate however the table's rate changes later instead of freezing
+  // today's ฿ amount at creation time. Resolved to a ฿ amount at checkout
+  // from the table's actual current rate (checkout.toPromotionConfig),
+  // scaled by playtimePlayerCount below, then clamped to the table-fee
   // portion of the bill specifically — it can discount playtime, never
   // food/drink, and never more than what's actually been charged for
   // playtime so far.
@@ -744,6 +746,17 @@ model Promotion {
   // gets snapshotted onto AppliedDiscount like every other promotion).
   rewardMenuItemId    String?
   rewardMenuItem      MenuItem?    @relation(fields: [rewardMenuItemId], references: [id])
+  // Set only for type FREE_PLAYTIME, and only meaningful on a table billed
+  // per person — how many players' worth of free time/sessions this
+  // covers (§Free playtime for a specific player count). Null = "the
+  // whole table", whatever its actual headcount happens to be that day;
+  // a number = exactly that many, regardless of how many are actually
+  // seated — e.g. a café running separate "1 Hour Free (1 player)" and
+  // "1 Hour Free (2 players)" promotions rather than one that tries to
+  // ask at apply time. Ignored on a flat whole-table rate (perPerson:
+  // false) — there's no single player to multiply by there, it's already
+  // one shared charge.
+  playtimePlayerCount Int?
   startDate           DateTime?
   endDate             DateTime?
   activeDays          Json?

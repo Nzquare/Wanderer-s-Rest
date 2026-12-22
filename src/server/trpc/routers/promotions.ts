@@ -22,9 +22,11 @@ const manage = () => permissionProcedure(Permission.MANAGE_PROMOTIONS);
  * discount live from that item's current price), EXP_BONUS (grants the
  * member flat bonus EXP instead of discounting the bill — §Award EXP as
  * promotion), and FREE_PLAYTIME (§Free playtime promotion — `value` here
- * is a number of hours, resolved live to a ฿ amount from the table's
- * current hourly rate and clamped to the table-fee portion of the bill
- * only, same reasoning as FREE_ITEM's live price resolution). The schema/
+ * is a number of hours (hourly-billed table) or whole sessions (flat-
+ * priced, e.g. D&D), resolved live to a ฿ amount from the table's current
+ * rate, scaled by playtimePlayerCount, and clamped to the table-fee
+ * portion of the bill only, same reasoning as FREE_ITEM's live price
+ * resolution). The schema/
  * domain layer supports a few more (MENU_ITEM_DISCOUNT, TABLE_FEE_DISCOUNT,
  * ...) but those need item/table-fee-level targeting checkout doesn't
  * compute yet; adding them here would create promotions the bill can't
@@ -42,6 +44,10 @@ const promotionShape = z.object({
   // EXP amount, FREE_PLAYTIME is a number of hours (see typeEnum above).
   value: z.number().min(0),
   rewardMenuItemId: z.string().optional().nullable(),
+  // FREE_PLAYTIME only (§Free playtime for a specific player count) — how
+  // many players' worth this covers. Null/omitted = the whole table,
+  // whatever its actual headcount is that day.
+  playtimePlayerCount: z.number().int().min(1).optional().nullable(),
   startDate: z.string().datetime().optional().nullable(),
   endDate: z.string().datetime().optional().nullable(),
   activeDays: z.array(z.number().int().min(0).max(6)).optional().nullable(),
@@ -74,6 +80,7 @@ function serialize(p: {
   value: unknown;
   rewardMenuItemId: string | null;
   rewardMenuItem: { nameEn: string; basePrice: unknown } | null;
+  playtimePlayerCount: number | null;
   startDate: Date | null;
   endDate: Date | null;
   activeDays: unknown;
@@ -94,6 +101,7 @@ function serialize(p: {
     rewardMenuItemId: p.rewardMenuItemId,
     rewardMenuItemName: p.rewardMenuItem?.nameEn ?? null,
     rewardMenuItemPrice: p.rewardMenuItem ? toNum(p.rewardMenuItem.basePrice) : null,
+    playtimePlayerCount: p.playtimePlayerCount,
     startDate: p.startDate,
     endDate: p.endDate,
     activeDays: (p.activeDays as number[] | null) ?? null,

@@ -26,6 +26,9 @@ type Promotion = {
   rewardMenuItemId: string | null;
   rewardMenuItemName: string | null;
   rewardMenuItemPrice: number | null;
+  /** FREE_PLAYTIME only — how many players this covers. Null = the
+   * whole table, whatever its actual headcount is. */
+  playtimePlayerCount: number | null;
   startDate: string | Date | null;
   endDate: string | Date | null;
   activeDays: number[] | null;
@@ -42,6 +45,13 @@ function toDateInputValue(d: string | Date | null): string {
   return new Date(d).toISOString().slice(0, 10);
 }
 
+/** "whole table" or "2 players" — how many players a FREE_PLAYTIME
+ * promotion's hour/session count covers (§Free playtime for a specific
+ * player count). */
+function playtimeScopeLabel(count: number | null): string {
+  return count == null ? "whole table" : `${count} player${count === 1 ? "" : "s"}`;
+}
+
 function summaryLine(promotion: Promotion): string {
   return promotion.type === "PERCENTAGE"
     ? `${promotion.value}% off`
@@ -50,7 +60,7 @@ function summaryLine(promotion: Promotion): string {
       : promotion.type === "EXP_BONUS"
         ? `+${promotion.value} EXP`
         : promotion.type === "FREE_PLAYTIME"
-          ? `${promotion.value}h free playtime`
+          ? `${promotion.value} free playtime (${playtimeScopeLabel(promotion.playtimePlayerCount)})`
           : `Free: ${promotion.rewardMenuItemName ?? "no item chosen"}`;
 }
 
@@ -191,11 +201,40 @@ function PromotionDetailsModal({
               )}
               {promotion.type === "FREE_PLAYTIME" && (
                 <p className="mt-1 text-xs text-foreground-muted">
-                  Converted to ฿ at checkout using the table&apos;s actual hourly rate — only
+                  Hours on an hourly table, whole sessions on a flat-priced one (D&amp;D, say) —
+                  converted to ฿ at checkout using the table&apos;s actual current rate. Only
                   discounts playtime, never food/drink, and never more than what&apos;s actually
                   been charged for playtime so far.
                 </p>
               )}
+            </div>
+          )}
+          {promotion.type === "FREE_PLAYTIME" && (
+            <div>
+              <label className="text-xs text-foreground-muted">Covers</label>
+              <select
+                value={promotion.playtimePlayerCount ?? ""}
+                onChange={(e) =>
+                  update.mutate({
+                    id: promotion.id,
+                    playtimePlayerCount: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+                className="h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"
+              >
+                <option value="">Whole table</option>
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {n} player{n === 1 ? "" : "s"}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-foreground-muted">
+                Whole table multiplies by however many are actually seated. A fixed number
+                applies regardless of headcount — e.g. a &quot;1 Hour Free (1 player)&quot; promotion
+                kept separate from a &quot;(2 players)&quot; one. Only matters on a per-person rate; a
+                flat whole-table price (e.g. a shared D&amp;D table) has nothing to multiply.
+              </p>
             </div>
           )}
           <div>
@@ -367,12 +406,14 @@ function CreatePromotionForm() {
   const [type, setType] = useState<Promotion["type"]>("PERCENTAGE");
   const [value, setValue] = useState("");
   const [rewardMenuItemId, setRewardMenuItemId] = useState("");
+  const [playtimePlayerCount, setPlaytimePlayerCount] = useState("");
   const utils = trpc.useUtils();
   const create = trpc.promotions.create.useMutation({
     onSuccess: async () => {
       setName("");
       setValue("");
       setRewardMenuItemId("");
+      setPlaytimePlayerCount("");
       await utils.promotions.listAll.invalidate();
     },
   });
@@ -422,6 +463,23 @@ function CreatePromotionForm() {
           />
         </div>
       )}
+      {type === "FREE_PLAYTIME" && (
+        <div className="w-36">
+          <label className="text-xs text-foreground-muted">Covers</label>
+          <select
+            value={playtimePlayerCount}
+            onChange={(e) => setPlaytimePlayerCount(e.target.value)}
+            className="h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"
+          >
+            <option value="">Whole table</option>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <option key={n} value={n}>
+                {n} player{n === 1 ? "" : "s"}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {type === "EXP_BONUS" && (
         <p className="w-full text-xs text-foreground-muted">
           Requires a member linked to the table — there&apos;s no one to credit otherwise.
@@ -429,8 +487,9 @@ function CreatePromotionForm() {
       )}
       {type === "FREE_PLAYTIME" && (
         <p className="w-full text-xs text-foreground-muted">
-          Converted to ฿ at checkout using the table&apos;s actual hourly rate — only discounts
-          playtime, never food/drink.
+          Hours (hourly table) or sessions (flat-priced, e.g. D&amp;D) — converted to ฿ at
+          checkout using the table&apos;s actual current rate. Only discounts playtime, never
+          food/drink.
         </p>
       )}
       {create.error && <p className="w-full text-xs text-status-danger">{create.error.message}</p>}
@@ -443,6 +502,8 @@ function CreatePromotionForm() {
             type,
             value: isFreeItem ? 0 : Number(value),
             rewardMenuItemId: isFreeItem ? rewardMenuItemId : undefined,
+            playtimePlayerCount:
+              type === "FREE_PLAYTIME" && playtimePlayerCount ? Number(playtimePlayerCount) : undefined,
           })
         }
       >

@@ -312,6 +312,7 @@ function toPromotionConfig(
     value: unknown;
     rewardMenuItemId: string | null;
     rewardMenuItem: { basePrice: unknown } | null;
+    playtimePlayerCount: number | null;
     startDate: Date | null;
     endDate: Date | null;
     activeDays: unknown;
@@ -322,11 +323,11 @@ function toPromotionConfig(
     stackable: boolean;
     active: boolean;
   },
-  // The table's current hourly rate (null if it isn't billed hourly, or
-  // has none set) — only FREE_PLAYTIME reads this, to resolve its stored
-  // hour count into a ฿ amount (§Free playtime promotion). Optional since
-  // most call sites never touch a FREE_PLAYTIME row anyway.
-  opts?: { hourlyRate: number | null },
+  // The table this promotion would apply to, if any — only FREE_PLAYTIME
+  // reads this, to resolve its stored hour/session count into a ฿ amount
+  // (§Free playtime promotion). Optional since most call sites never
+  // touch a FREE_PLAYTIME row anyway.
+  opts?: { session: FreePlaytimeSession },
 ): PromotionConfig {
   return {
     id: p.id,
@@ -336,13 +337,13 @@ function toPromotionConfig(
     // whatever the reward item currently costs, read live so a later menu
     // price change is honored instead of the price at promotion-creation
     // time. FREE_PLAYTIME is the same idea, against the table's current
-    // hourly rate instead of a menu item's price — 0 (never eligible, see
-    // isPromotionEligible) when the table isn't billed hourly.
+    // rate instead of a menu item's price — 0 (never eligible, see
+    // isPromotionEligible) when there's no rate to resolve against.
     value:
       p.type === "FREE_ITEM"
         ? toNum(p.rewardMenuItem?.basePrice ?? 0)
         : p.type === "FREE_PLAYTIME"
-          ? toNum(p.value) * (opts?.hourlyRate ?? 0)
+          ? resolveFreePlaytimeValue(toNum(p.value), p.playtimePlayerCount, opts?.session)
           : toNum(p.value),
     rewardMenuItemId: p.rewardMenuItemId,
     startDate: p.startDate,
@@ -357,17 +358,42 @@ function toPromotionConfig(
   };
 }
 
-/** The table's current hourly rate for FREE_PLAYTIME to resolve against
- * (§Free playtime promotion) — null when it isn't billed hourly (or has
- * no rate configured), so toPromotionConfig resolves the promotion to 0
- * and isPromotionEligible rejects it, same as a FREE_ITEM with no
- * reward item set. */
-function hourlyRateFor(session: {
-  pricingType: { model: string; hourlyRate: unknown } | null;
-}): number | null {
-  if (!session.pricingType || session.pricingType.model !== "HOURLY") return null;
-  const rate = toNum(session.pricingType.hourlyRate ?? 0);
-  return rate > 0 ? rate : null;
+interface FreePlaytimeSession {
+  pricingType: { model: string; hourlyRate: unknown; fixedPrice: unknown; perPerson: boolean } | null;
+  players: unknown[];
+}
+
+/**
+ * Resolves a FREE_PLAYTIME promotion's stored `value` — hours on an
+ * hourly-billed table, whole sessions on a flat-priced one (D&D, say) —
+ * into a ฿ amount, using whatever the table is actually billed at right
+ * now (§Free playtime promotion), same live-resolution idea as FREE_ITEM's
+ * reward price. `playtimePlayerCount` (set per promotion in Back Office —
+ * §Free playtime for a specific player count) decides how many players'
+ * worth this covers: a specific number, or null for "the whole table" —
+ * its actual headcount, whatever that happens to be. Only matters when
+ * the table bills per person; a flat whole-table rate (perPerson: false,
+ * e.g. a shared D&D table price) has nothing to multiply — it's already
+ * one shared charge, so this always resolves against a single unit there.
+ * Returns 0 (never eligible, see isPromotionEligible) when there's no
+ * session, no pricing type, or no rate/price configured on it.
+ */
+function resolveFreePlaytimeValue(
+  rawValue: number,
+  playtimePlayerCount: number | null,
+  session: FreePlaytimeSession | undefined,
+): number {
+  const pt = session?.pricingType;
+  if (!pt) return 0;
+  const unitPrice =
+    pt.model === "HOURLY"
+      ? toNum(pt.hourlyRate ?? 0)
+      : pt.model === "FIXED"
+        ? toNum(pt.fixedPrice ?? 0)
+        : 0;
+  if (unitPrice <= 0) return 0;
+  const multiplier = pt.perPerson ? (playtimePlayerCount ?? Math.max(1, session!.players.length)) : 1;
+  return rawValue * unitPrice * multiplier;
 }
 
 /** FREE_PLAYTIME discounts the table-fee portion of the bill only, never
@@ -618,7 +644,6 @@ export const checkoutRouter = router({
       const session = await loadSessionForCheckout(ctx.prisma, input.sessionId);
       const { tableFee, foodDrinkSubtotal, bill } = await computeBreakdown(session);
       const base = Math.max(0, tableFee.total + foodDrinkSubtotal - bill.discountTotal);
-      const hourlyRate = hourlyRateFor(session);
       const appliedPromotionIds = new Set(
         session.appliedDiscounts.map((d) => d.promotionId).filter((id): id is string => !!id),
       );
@@ -675,7 +700,7 @@ export const checkoutRouter = router({
         // Stackable (§Stackable promotions) stays eligible for another
         // tap even after already being applied once.
         .filter((p) => p.stackable || !appliedPromotionIds.has(p.id))
-        .map((p) => toPromotionConfig(p, { hourlyRate }))
+        .map((p) => toPromotionConfig(p, { session }))
         .filter(
           (p) =>
             earnedPromotionIds.has(p.id) ||
@@ -726,7 +751,7 @@ export const checkoutRouter = router({
 
       const { tableFee, foodDrinkSubtotal, bill, rankDiscount } = await computeBreakdown(session);
       const base = Math.max(0, tableFee.total + foodDrinkSubtotal - bill.discountTotal);
-      const config = toPromotionConfig(promotion, { hourlyRate: hourlyRateFor(session) });
+      const config = toPromotionConfig(promotion, { session });
       const discountBase = discountBaseFor(config, base, tableFee.total);
       // A non-stackable promotion competes with the member's rank discount
       // for the same "one discount" slot (§Rank discount) — applying one
@@ -796,7 +821,7 @@ export const checkoutRouter = router({
           : promotion.type === "EXP_BONUS"
             ? `${promotion.name} (+${config.value} EXP)`
             : promotion.type === "FREE_PLAYTIME"
-              ? `${promotion.name} (${toNum(promotion.value)}h free)`
+              ? `${promotion.name} (${toNum(promotion.value)} free)`
               : promotion.name;
 
       // One transaction — an earned reward is marked USED in the same
@@ -1013,7 +1038,7 @@ export const checkoutRouter = router({
 
       const { tableFee, foodDrinkSubtotal, bill, rankDiscount } = await computeBreakdown(session);
       const base = Math.max(0, tableFee.total + foodDrinkSubtotal - bill.discountTotal);
-      const config = toPromotionConfig(promotion, { hourlyRate: hourlyRateFor(session) });
+      const config = toPromotionConfig(promotion, { session });
       const discountBase = discountBaseFor(config, base, tableFee.total);
 
       // See applyPromotion's own comment — a non-stackable promotion
@@ -1047,7 +1072,7 @@ export const checkoutRouter = router({
           : promotion.type === "EXP_BONUS"
             ? `${promotion.name} (+${config.value} EXP)`
             : promotion.type === "FREE_PLAYTIME"
-              ? `${promotion.name} (${toNum(promotion.value)}h free)`
+              ? `${promotion.name} (${toNum(promotion.value)} free)`
               : promotion.name;
       const label = `${baseLabel} — override: ${input.reason}`;
 
