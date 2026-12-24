@@ -9,11 +9,11 @@ import { Modal } from "@/components/ui/modal";
 
 const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+function TextInput({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-teal-500"
+      className={`h-10 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-teal-500 ${className ?? "w-full"}`}
     />
   );
 }
@@ -175,18 +175,51 @@ function PromotionDetailsModal({
                 onChange={(menuItemId) => update.mutate({ id: promotion.id, rewardMenuItemId: menuItemId })}
               />
             </div>
+          ) : promotion.type === "FREE_PLAYTIME" ? (
+            <div>
+              <label className="text-xs text-foreground-muted">Free playtime</label>
+              <div className="flex items-center gap-2">
+                <TextInput
+                  type="number"
+                  step="0.5"
+                  className="w-20"
+                  defaultValue={promotion.value}
+                  onBlur={(e) => {
+                    const n = Number(e.target.value);
+                    if (!Number.isNaN(n) && n !== promotion.value) update.mutate({ id: promotion.id, value: n });
+                  }}
+                />
+                <span className="shrink-0 text-sm text-foreground-muted">for</span>
+                <select
+                  value={promotion.playtimePlayerCount ?? ""}
+                  onChange={(e) =>
+                    update.mutate({
+                      id: promotion.id,
+                      playtimePlayerCount: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                  className="h-10 flex-1 rounded-lg border border-border bg-background px-2 text-sm"
+                >
+                  <option value="">whole table</option>
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>
+                      {n} player{n === 1 ? "" : "s"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="mt-1 text-xs text-foreground-muted">
+                Converted to ฿ at checkout from the table&apos;s real rate — never discounts
+                food/drink.
+              </p>
+            </div>
           ) : (
             <div>
               <label className="text-xs text-foreground-muted">
-                {promotion.type === "EXP_BONUS"
-                  ? "EXP amount"
-                  : promotion.type === "FREE_PLAYTIME"
-                    ? "Hours free"
-                    : "Value"}
+                {promotion.type === "EXP_BONUS" ? "EXP amount" : "Value"}
               </label>
               <TextInput
                 type="number"
-                step={promotion.type === "FREE_PLAYTIME" ? "0.5" : undefined}
                 defaultValue={promotion.value}
                 onBlur={(e) => {
                   const n = Number(e.target.value);
@@ -199,42 +232,6 @@ function PromotionDetailsModal({
                   otherwise.
                 </p>
               )}
-              {promotion.type === "FREE_PLAYTIME" && (
-                <p className="mt-1 text-xs text-foreground-muted">
-                  Hours on an hourly table, whole sessions on a flat-priced one (D&amp;D, say) —
-                  converted to ฿ at checkout using the table&apos;s actual current rate. Only
-                  discounts playtime, never food/drink, and never more than what&apos;s actually
-                  been charged for playtime so far.
-                </p>
-              )}
-            </div>
-          )}
-          {promotion.type === "FREE_PLAYTIME" && (
-            <div>
-              <label className="text-xs text-foreground-muted">Covers</label>
-              <select
-                value={promotion.playtimePlayerCount ?? ""}
-                onChange={(e) =>
-                  update.mutate({
-                    id: promotion.id,
-                    playtimePlayerCount: e.target.value ? Number(e.target.value) : null,
-                  })
-                }
-                className="h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"
-              >
-                <option value="">Whole table</option>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n}>
-                    {n} player{n === 1 ? "" : "s"}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-foreground-muted">
-                Whole table multiplies by however many are actually seated. A fixed number
-                applies regardless of headcount — e.g. a &quot;1 Hour Free (1 player)&quot; promotion
-                kept separate from a &quot;(2 players)&quot; one. Only matters on a per-person rate; a
-                flat whole-table price (e.g. a shared D&amp;D table) has nothing to multiply.
-              </p>
             </div>
           )}
           <div>
@@ -450,46 +447,43 @@ function CreatePromotionForm() {
           <label className="text-xs text-foreground-muted">Item to give away</label>
           <MenuItemSelect value={rewardMenuItemId} onChange={setRewardMenuItemId} />
         </div>
+      ) : type === "FREE_PLAYTIME" ? (
+        <div>
+          <label className="text-xs text-foreground-muted">Free playtime</label>
+          <div className="flex items-center gap-2">
+            <TextInput
+              type="number"
+              step="0.5"
+              className="w-20"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+            <span className="shrink-0 text-sm text-foreground-muted">for</span>
+            <select
+              value={playtimePlayerCount}
+              onChange={(e) => setPlaytimePlayerCount(e.target.value)}
+              className="h-10 rounded-lg border border-border bg-background px-2 text-sm"
+            >
+              <option value="">whole table</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n} player{n === 1 ? "" : "s"}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       ) : (
         <div className="w-24">
           <label className="text-xs text-foreground-muted">
-            {type === "EXP_BONUS" ? "EXP amount" : type === "FREE_PLAYTIME" ? "Hours free" : "Value"}
+            {type === "EXP_BONUS" ? "EXP amount" : "Value"}
           </label>
-          <TextInput
-            type="number"
-            step={type === "FREE_PLAYTIME" ? "0.5" : undefined}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </div>
-      )}
-      {type === "FREE_PLAYTIME" && (
-        <div className="w-36">
-          <label className="text-xs text-foreground-muted">Covers</label>
-          <select
-            value={playtimePlayerCount}
-            onChange={(e) => setPlaytimePlayerCount(e.target.value)}
-            className="h-10 w-full rounded-lg border border-border bg-background px-2 text-sm"
-          >
-            <option value="">Whole table</option>
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <option key={n} value={n}>
-                {n} player{n === 1 ? "" : "s"}
-              </option>
-            ))}
-          </select>
+          <TextInput type="number" value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
       )}
       {type === "EXP_BONUS" && (
         <p className="w-full text-xs text-foreground-muted">
           Requires a member linked to the table — there&apos;s no one to credit otherwise.
-        </p>
-      )}
-      {type === "FREE_PLAYTIME" && (
-        <p className="w-full text-xs text-foreground-muted">
-          Hours (hourly table) or sessions (flat-priced, e.g. D&amp;D) — converted to ฿ at
-          checkout using the table&apos;s actual current rate. Only discounts playtime, never
-          food/drink.
         </p>
       )}
       {create.error && <p className="w-full text-xs text-status-danger">{create.error.message}</p>}
