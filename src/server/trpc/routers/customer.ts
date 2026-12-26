@@ -260,12 +260,16 @@ export const customerRouter = router({
             quantity: i.quantity,
             unitPrice: toNum(i.unitPriceSnapshot),
             notes: i.notes,
+            // Raw Th/En pairs rather than a pre-joined "Th (En)" string —
+            // the customer page picks which language to actually show
+            // (§customer order page language switcher), so formatting
+            // has to stay on the client, not get baked in here.
             modifiers: [
-              ...i.modifiers.map((m) => `${m.nameSnapshotTh} (${m.nameSnapshotEn})`),
-              ...i.comboSelections.map(
-                (cs) =>
-                  `${cs.slotNameSnapshotTh} (${cs.slotNameSnapshotEn}): ${cs.nameSnapshotTh} (${cs.nameSnapshotEn})`,
-              ),
+              ...i.modifiers.map((m) => ({ nameTh: m.nameSnapshotTh, nameEn: m.nameSnapshotEn })),
+              ...i.comboSelections.map((cs) => ({
+                nameTh: `${cs.slotNameSnapshotTh}: ${cs.nameSnapshotTh}`,
+                nameEn: `${cs.slotNameSnapshotEn}: ${cs.nameSnapshotEn}`,
+              })),
             ],
           })),
         })),
