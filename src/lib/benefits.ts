@@ -8,12 +8,31 @@
  * checkout (checkout.ts's listEligiblePromotions/applyPromotion already
  * special-case a member's own earned ones).
  */
+/** `lang` only matters to the member self-service page (§member page
+ * language switcher) — every staff-facing caller (Adventurer Profile,
+ * Achievements manager) leaves it unset and keeps the English wording
+ * it always had. */
 export function describeBenefit(
   promotionType: string | null | undefined,
   promotionValue: number | null | undefined,
   rewardMenuItemName?: string | null,
+  lang: "th" | "en" = "en",
 ): string {
   const value = promotionValue ?? 0;
+  if (lang === "th") {
+    switch (promotionType) {
+      case "FREE_ITEM":
+        return `ฟรี — ${rewardMenuItemName || "สอบถามพนักงาน"}`;
+      case "PERCENTAGE":
+        return `ลด ${value}%`;
+      case "FIXED_AMOUNT":
+        return `ลด ฿${value}`;
+      case "EXP_BONUS":
+        return `+${value} EXP`;
+      default:
+        return "ของรางวัล — สอบถามพนักงาน";
+    }
+  }
   switch (promotionType) {
     case "FREE_ITEM":
       return `Free item — ${rewardMenuItemName || "ask staff which item"}`;

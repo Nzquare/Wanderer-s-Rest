@@ -24,7 +24,6 @@ export default async function MemberProfilePage() {
             <img src={cafe.logoUrl} alt="" className="mx-auto mb-1 h-40 w-40 object-contain" />
           )}
           <p className="text-xs uppercase tracking-[0.35em] text-teal-400">{cafe.nameEn}</p>
-          <h1 className="mt-1 text-2xl font-semibold">My Profile</h1>
         </div>
         <MemberPortal />
       </div>

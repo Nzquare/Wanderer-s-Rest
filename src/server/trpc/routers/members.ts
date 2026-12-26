@@ -538,6 +538,7 @@ export const membersRouter = router({
       return {
         adventurerName: member.adventurerName,
         classNameEn: member.class?.nameEn ?? null,
+        classNameTh: member.class?.nameTh ?? null,
         classIcon: member.class?.icon ?? null,
         joinDate: member.joinDate,
         visits: member.visits,
@@ -546,18 +547,24 @@ export const membersRouter = router({
               totalLevel: progression.totalLevel,
               expIntoLevel: progression.expIntoLevel,
               expForNextLevel: progression.expForNextLevel,
-              rankName: progression.rank.nameEn,
+              rankNameEn: progression.rank.nameEn,
+              rankNameTh: progression.rank.nameTh,
               rankIcon: progression.rank.icon,
             }
           : null,
         // Same catalog shape the staff Adventurer Profile shows — unlocked
-        // first, hidden/secret ones stay "???" until earned (§32).
+        // first, hidden/secret ones stay "???" until earned (§32). Both
+        // names withheld (not just the English one) while a hidden
+        // achievement is still locked — showing the Thai name alone would
+        // still give away what it is.
         achievements: catalog.map((a) => {
           const unlocked = unlockedByAchievementId.get(a.id);
+          const reveal = !a.hidden || !!unlocked;
           return {
             id: a.id,
-            nameEn: a.hidden && !unlocked ? null : a.nameEn,
-            icon: a.hidden && !unlocked ? null : a.icon,
+            nameEn: reveal ? a.nameEn : null,
+            nameTh: reveal ? a.nameTh : null,
+            icon: reveal ? a.icon : null,
             hidden: a.hidden,
             unlockedAt: unlocked?.unlockedAt ?? null,
           };
@@ -574,6 +581,7 @@ export const membersRouter = router({
           return {
             id: b.id,
             achievementNameEn: b.memberAchievement?.achievement.nameEn ?? null,
+            achievementNameTh: b.memberAchievement?.achievement.nameTh ?? null,
             icon: b.memberAchievement?.achievement.icon ?? null,
             label: b.label,
             promotionName: resolved.name,
