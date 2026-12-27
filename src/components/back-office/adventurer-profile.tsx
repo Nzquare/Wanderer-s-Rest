@@ -122,7 +122,7 @@ export function AdventurerProfile({ memberId }: { memberId: string }) {
         <div className="mt-4 flex gap-6 text-sm text-white/70">
           <span>{profile.visits} visits</span>
           <span>Lifetime EXP {profile.lifetimeExp}</span>
-          <span>฿{profile.lifetimeSpending.toFixed(0)} spent</span>
+          <span>฿{profile.lifetimeSpending.toFixed(2)} spent</span>
         </div>
       </div>
 

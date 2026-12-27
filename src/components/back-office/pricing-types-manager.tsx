@@ -53,9 +53,9 @@ function toDateInputValue(d: string | Date | null): string {
 function summaryLine(t: PricingType): string {
   const rate =
     t.model === "HOURLY"
-      ? `฿${t.hourlyRate ?? 0}/hr`
-      : `฿${t.fixedPrice ?? 0} ${t.model === "PACKAGE" ? "package" : "flat"}`;
-  return `${rate}${t.perPerson ? " · per person" : " · per table"}${t.dailyCap ? ` · capped ฿${t.dailyCap}` : ""}`;
+      ? `฿${(t.hourlyRate ?? 0).toFixed(2)}/hr`
+      : `฿${(t.fixedPrice ?? 0).toFixed(2)} ${t.model === "PACKAGE" ? "package" : "flat"}`;
+  return `${rate}${t.perPerson ? " · per person" : " · per table"}${t.dailyCap ? ` · capped ฿${t.dailyCap.toFixed(2)}` : ""}`;
 }
 
 /**

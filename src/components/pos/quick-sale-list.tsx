@@ -101,7 +101,7 @@ export function QuickSaleList({ basePath }: { basePath: "/cashier" | "/staff" })
                         : ""}
                     </p>
                     <p className="text-sm font-medium text-foreground">
-                      ฿{table.session.currentBill.toFixed(0)} current bill
+                      ฿{table.session.currentBill.toFixed(2)} current bill
                     </p>
                   </>
                 ) : (

@@ -117,7 +117,7 @@ function NewReservationForm() {
       </div>
       {selectedType?.requiresDeposit && (
         <p className="text-xs text-status-warning">
-          {selectedType.nameEn} requires a ฿{Number(selectedType.defaultDepositAmount ?? 0)} deposit
+          {selectedType.nameEn} requires a ฿{Number(selectedType.defaultDepositAmount ?? 0).toFixed(2)} deposit
           — it&apos;ll be recorded as paid.
         </p>
       )}
@@ -252,7 +252,7 @@ function ReservationRow({
             )}
           >
             Deposit {reservation.depositStatus.toLowerCase()}
-            {reservation.depositAmount ? ` · ฿${Number(reservation.depositAmount)}` : ""}
+            {reservation.depositAmount ? ` · ฿${Number(reservation.depositAmount).toFixed(2)}` : ""}
           </span>
           {reservation.depositStatus === "PENDING" && (
             <button

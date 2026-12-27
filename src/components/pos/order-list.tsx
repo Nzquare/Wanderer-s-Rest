@@ -228,7 +228,7 @@ export function OrderList({
                 )}
               </span>
               <span className="tabular-nums text-foreground-muted">
-                ฿{Number(item.unitPriceSnapshot) * item.quantity}
+                ฿{(Number(item.unitPriceSnapshot) * item.quantity).toFixed(2)}
               </span>
             </div>
           ))}

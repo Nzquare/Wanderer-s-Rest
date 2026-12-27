@@ -419,17 +419,17 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                   </div>
                   <div className="text-right">
                     <p className="text-xs uppercase tracking-wide text-white/50">{UI[lang].tableFeeSoFar}</p>
-                    <p className="text-xl font-semibold text-white">฿{bill.tableFee.toFixed(0)}</p>
+                    <p className="text-xl font-semibold text-white">฿{bill.tableFee.toFixed(2)}</p>
                   </div>
                 </div>
               )}
               <div className="flex items-center justify-between border-t border-white/10 pt-2">
                 <span className="text-sm text-white/70">{UI[lang].foodDrink}</span>
-                <span className="text-sm text-white">฿{bill.foodDrinkSubtotal.toFixed(0)}</span>
+                <span className="text-sm text-white">฿{bill.foodDrinkSubtotal.toFixed(2)}</span>
               </div>
               <div className="flex items-center justify-between font-semibold text-white">
                 <span>{UI[lang].totalSoFar}</span>
-                <span>฿{bill.grandTotal.toFixed(0)}</span>
+                <span>฿{bill.grandTotal.toFixed(2)}</span>
               </div>
             </div>
           )}
@@ -461,7 +461,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                     )}
                   </p>
                   <p className="shrink-0 text-white/90">
-                    ฿{(item.unitPrice * item.quantity).toFixed(0)}
+                    ฿{(item.unitPrice * item.quantity).toFixed(2)}
                   </p>
                 </div>
               ))}
@@ -506,7 +506,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                   )}
                 </div>
                 <p className="text-sm font-medium text-white">{t(item.nameTh, item.nameEn, lang)}</p>
-                <p className="text-sm text-teal-300">฿{item.basePrice}</p>
+                <p className="text-sm text-teal-300">฿{item.basePrice.toFixed(2)}</p>
               </button>
             ))}
           </div>
@@ -542,7 +542,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                 <div key={slot.id}>
                   <p className="text-xs text-white/60">
                     {t(slot.nameTh, slot.nameEn, lang)} {UI[lang].required}
-                    {slot.extraCharge ? ` · +฿${slot.extraCharge}` : ""}
+                    {slot.extraCharge ? ` · +฿${slot.extraCharge.toFixed(2)}` : ""}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-2">
                     {slot.eligibleItems.map((opt) => {
@@ -597,7 +597,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                           )}
                         >
                           {t(opt.nameTh, opt.nameEn, lang)}
-                          {opt.priceAdjustment ? ` +฿${opt.priceAdjustment}` : ""}
+                          {opt.priceAdjustment ? ` +฿${opt.priceAdjustment.toFixed(2)}` : ""}
                         </button>
                       );
                     })}
@@ -636,7 +636,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
           <span className="font-semibold">
             🧺 {cartCount} {lang === "th" ? UI.th.items : `${UI.en.items}${cartCount === 1 ? "" : "s"}`}
           </span>
-          <span className="font-semibold">{UI[lang].viewBasket} · ฿{cartTotal} →</span>
+          <span className="font-semibold">{UI[lang].viewBasket} · ฿{cartTotal.toFixed(2)} →</span>
         </button>
       )}
 
@@ -708,7 +708,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                         >
                           +
                         </button>
-                        <span className="w-14 text-right">฿{line.unitPrice * line.quantity}</span>
+                        <span className="w-14 text-right">฿{(line.unitPrice * line.quantity).toFixed(2)}</span>
                       </div>
                     </div>
                     <input
@@ -726,7 +726,7 @@ export function CustomerOrderApp({ qrToken }: { qrToken: string }) {
                 ))}
                 <div className="flex items-center justify-between border-t border-white/10 pt-2 font-semibold text-white">
                   <span>{UI[lang].total}</span>
-                  <span>฿{cartTotal}</span>
+                  <span>฿{cartTotal.toFixed(2)}</span>
                 </div>
                 {submit.error && (
                   <p className="text-sm text-red-300">{submit.error.message}</p>

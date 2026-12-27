@@ -58,7 +58,7 @@ export function StartPlayingPanel({
             )}
           >
             {pt.name}
-            {pt.model === "HOURLY" && pt.hourlyRate ? ` · ฿${pt.hourlyRate}/hr` : ""}
+            {pt.model === "HOURLY" && pt.hourlyRate ? ` · ฿${pt.hourlyRate.toFixed(2)}/hr` : ""}
           </button>
         ))}
       </div>

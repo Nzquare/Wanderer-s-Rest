@@ -56,7 +56,7 @@ function summaryLine(promotion: Promotion): string {
   return promotion.type === "PERCENTAGE"
     ? `${promotion.value}% off`
     : promotion.type === "FIXED_AMOUNT"
-      ? `฿${promotion.value} off`
+      ? `฿${promotion.value.toFixed(2)} off`
       : promotion.type === "EXP_BONUS"
         ? `+${promotion.value} EXP`
         : promotion.type === "FREE_PLAYTIME"
@@ -84,7 +84,7 @@ function MenuItemSelect({
         <optgroup key={cat.id} label={cat.nameEn}>
           {cat.items.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.nameEn} — ฿{item.basePrice}
+              {item.nameEn} — ฿{item.basePrice.toFixed(2)}
             </option>
           ))}
         </optgroup>

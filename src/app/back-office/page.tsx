@@ -97,9 +97,9 @@ export default async function BackOfficeDashboard() {
   ];
 
   const statCards = [
-    { label: "Revenue today", value: `฿${summary.sales.totalRevenue.toFixed(0)}` },
+    { label: "Revenue today", value: `฿${summary.sales.totalRevenue.toFixed(2)}` },
     { label: "Bills closed today", value: summary.sales.paidSessionCount },
-    { label: "Avg bill", value: `฿${summary.sales.avgBill.toFixed(0)}` },
+    { label: "Avg bill", value: `฿${summary.sales.avgBill.toFixed(2)}` },
     { label: "Tables occupied", value: `${occupiedCount} / ${totalActiveTables}` },
   ];
 
@@ -133,11 +133,11 @@ export default async function BackOfficeDashboard() {
             <div className="flex gap-6 text-sm">
               <div>
                 <p className="text-foreground-muted">Starting cash</p>
-                <p className="font-semibold text-foreground">฿{toNum(openShift.startingCash).toFixed(0)}</p>
+                <p className="font-semibold text-foreground">฿{toNum(openShift.startingCash).toFixed(2)}</p>
               </div>
               <div>
                 <p className="text-foreground-muted">Expected cash now</p>
-                <p className="font-semibold text-foreground">฿{expectedCash.toFixed(0)}</p>
+                <p className="font-semibold text-foreground">฿{expectedCash.toFixed(2)}</p>
               </div>
             </div>
             <Link href="/cashier/shift" className="text-sm font-medium text-teal-600 hover:underline">
@@ -204,7 +204,7 @@ export default async function BackOfficeDashboard() {
             {summary.payments.map((m) => (
               <div key={m.name} className="flex items-center justify-between">
                 <span className="text-foreground-muted">{m.name}</span>
-                <span className="font-medium text-foreground">฿{m.total.toFixed(0)}</span>
+                <span className="font-medium text-foreground">฿{m.total.toFixed(2)}</span>
               </div>
             ))}
             {summary.payments.length === 0 && (

@@ -110,7 +110,7 @@ export function OpenTableForm({
               >
                 {pt.name}
                 {pt.model === "HOURLY" && pt.hourlyRate
-                  ? ` · ฿${pt.hourlyRate}/hr`
+                  ? ` · ฿${pt.hourlyRate.toFixed(2)}/hr`
                   : ""}
               </button>
             ))}

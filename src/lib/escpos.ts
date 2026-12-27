@@ -176,20 +176,14 @@ function pxWidthFor(printerWidthMm: number): number {
  * through this file's plain-text ESC/POS path (see lineAuto). */
 const THAI_RE = /[฀-๿]/;
 
-/** Whole baht, no decimals — matches every on-screen bill/receipt figure
- * in the app (all use .toFixed(0)), unlike this printer's own raw
- * numbers (e.g. a rank discount computed as a straight percentage —
- * ฿175 * 5% — comes out to 8.75, not a whole number) which would
- * otherwise print with decimals the app itself never shows. */
+/** Always shows cents (§show decimal numbers everywhere) — every printed
+ * document in this file (invoice, receipt, shift summary) and every
+ * on-screen bill figure in the app shows the real amount, not a
+ * whole-baht rounding of it (a rank discount computed as a straight
+ * percentage — ฿175 * 5% — comes out to 8.75, and a customer paying by
+ * PromptPay scans a QR encoding that exact amount, so the printed total
+ * next to it has to match to the cent). */
 function money(amount: number): string {
-  return Math.round(amount).toLocaleString();
-}
-
-/** Same as money(), but with cents shown (§show decimal numbers on the
- * receipt) — only the final receipt (buildReceiptEscpos) uses this;
- * every other document here (kitchen ticket, invoice, shift summary)
- * stays whole baht. */
-function moneyDecimal(amount: number): string {
   return amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
@@ -764,7 +758,7 @@ export async function buildReceiptEscpos(
       !snapshot.showAllDay && playtimeMinutes != null
         ? `${playtimeWithName} ${formatPlaytimeHours(playtimeMinutes)}`
         : playtimeWithName;
-    b.line(row(playtimeLabel, moneyDecimal(snapshot.bill.subtotalTableFee), cols));
+    b.line(row(playtimeLabel, money(snapshot.bill.subtotalTableFee), cols));
     if (snapshot.tableFeeLines && snapshot.tableFeeLines.length > 1) {
       b.line(`  ${pricingTypeCounts(snapshot.tableFeeLines)}`);
     }
@@ -772,7 +766,7 @@ export async function buildReceiptEscpos(
       snapshot.tableFeeLines.forEach((l, i) => {
         const label = `  P${i + 1}${l.pricingTypeName ? ` (${l.pricingTypeName})` : ""}`;
         const detail = l.cappedAtDailyCap ? "All day" : formatPlaytimeHours(l.billableMinutes);
-        b.line(row(`${label} ${detail}`, moneyDecimal(l.fee), cols));
+        b.line(row(`${label} ${detail}`, money(l.fee), cols));
       });
     }
   }
@@ -784,38 +778,38 @@ export async function buildReceiptEscpos(
       : []);
   for (const cat of categories) {
     if (cat.items.length === 0) continue;
-    b.line(row(cat.categoryName, moneyDecimal(cat.subtotal), cols));
+    b.line(row(cat.categoryName, money(cat.subtotal), cols));
     for (const item of cat.items) {
-      b.line(row(`  ${item.quantity}x ${item.nameEn}`, moneyDecimal(item.lineTotal), cols));
+      b.line(row(`  ${item.quantity}x ${item.nameEn}`, money(item.lineTotal), cols));
     }
   }
 
   b.bold(true)
-    .line(row("Subtotal", moneyDecimal(snapshot.bill.subtotalTableFee + snapshot.bill.subtotalFoodDrink), cols))
+    .line(row("Subtotal", money(snapshot.bill.subtotalTableFee + snapshot.bill.subtotalFoodDrink), cols))
     .bold(false);
 
   for (const d of snapshot.discounts.filter((d) => d.isFreeItem)) b.line(`+ ${d.label}`);
   for (const d of snapshot.discounts.filter((d) => d.isExpBonus)) b.line(`* ${d.label}`);
   for (const d of snapshot.discounts.filter((d) => !d.isFreeItem && !d.isExpBonus)) {
-    b.line(row(d.label, `-${moneyDecimal(d.amount)}`, cols));
+    b.line(row(d.label, `-${money(d.amount)}`, cols));
   }
   if (snapshot.bill.serviceChargeAmount > 0) {
-    b.line(row("Service charge", moneyDecimal(snapshot.bill.serviceChargeAmount), cols));
+    b.line(row("Service charge", money(snapshot.bill.serviceChargeAmount), cols));
   }
   if (snapshot.bill.taxAmount > 0) {
-    b.line(row("Tax", moneyDecimal(snapshot.bill.taxAmount), cols));
+    b.line(row("Tax", money(snapshot.bill.taxAmount), cols));
   }
 
   b.hr(cols, "=")
     .bold(true)
-    .line(row("TOTAL", moneyDecimal(snapshot.bill.total), cols))
+    .line(row("TOTAL", money(snapshot.bill.total), cols))
     .bold(false)
     .hr(cols, "-");
 
   for (const p of snapshot.payments) {
-    b.line(row(p.method, moneyDecimal(p.amount), cols));
-    if (p.cashReceived != null) b.line(row("  Received", moneyDecimal(p.cashReceived), cols));
-    if (p.change != null && p.change > 0) b.line(row("  Change", moneyDecimal(p.change), cols));
+    b.line(row(p.method, money(p.amount), cols));
+    if (p.cashReceived != null) b.line(row("  Received", money(p.cashReceived), cols));
+    if (p.change != null && p.change > 0) b.line(row("  Change", money(p.change), cols));
   }
 
   if (snapshot.member) {

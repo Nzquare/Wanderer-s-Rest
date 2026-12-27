@@ -295,7 +295,7 @@ export function OrderPanel({
                     +
                   </button>
                   <span className="w-14 text-right tabular-nums">
-                    ฿{line.unitPrice * line.quantity}
+                    ฿{(line.unitPrice * line.quantity).toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -314,7 +314,7 @@ export function OrderPanel({
           ))}
           <div className="flex items-center justify-between pt-2">
             <span className="font-medium text-foreground">Order total</span>
-            <span className="font-semibold text-foreground">฿{cartTotal}</span>
+            <span className="font-semibold text-foreground">฿{cartTotal.toFixed(2)}</span>
           </div>
           {submit.error && (
             <p className="text-sm text-status-danger">{submit.error.message}</p>
@@ -415,7 +415,7 @@ export function OrderPanel({
             <p className="truncate text-sm font-medium text-foreground">
               {item.nameEn}
             </p>
-            <p className="text-sm text-foreground-muted">฿{item.basePrice}</p>
+            <p className="text-sm text-foreground-muted">฿{item.basePrice.toFixed(2)}</p>
           </button>
         ))}
       </div>
@@ -439,7 +439,7 @@ export function OrderPanel({
             <div key={slot.id}>
               <p className="text-xs text-foreground-muted">
                 {slot.nameEn} (required)
-                {slot.extraCharge ? ` · +฿${slot.extraCharge}` : ""}
+                {slot.extraCharge ? ` · +฿${slot.extraCharge.toFixed(2)}` : ""}
               </p>
               <div className="mt-1 flex flex-wrap gap-2">
                 {slot.eligibleItems.map((opt) => {
@@ -497,7 +497,7 @@ export function OrderPanel({
                       )}
                     >
                       {opt.nameEn}
-                      {opt.priceAdjustment ? ` +฿${opt.priceAdjustment}` : ""}
+                      {opt.priceAdjustment ? ` +฿${opt.priceAdjustment.toFixed(2)}` : ""}
                     </button>
                   );
                 })}

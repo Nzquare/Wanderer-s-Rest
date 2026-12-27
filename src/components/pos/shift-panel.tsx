@@ -152,22 +152,22 @@ export function ShiftPanel() {
             {closeResult.byMethod.map((m) => (
               <div key={m.methodId ?? m.name} className="flex justify-between text-sm">
                 <span>{m.name}</span>
-                <span>฿{m.total.toFixed(0)}</span>
+                <span>฿{m.total.toFixed(2)}</span>
               </div>
             ))}
             <div className="flex justify-between text-sm font-semibold">
               <span>Total sales</span>
-              <span>฿{closeResult.totalSales.toFixed(0)}</span>
+              <span>฿{closeResult.totalSales.toFixed(2)}</span>
             </div>
           </div>
           <div className="space-y-1 border-t border-border pt-2">
             <div className="flex justify-between text-sm">
               <span>Playtime revenue</span>
-              <span>฿{closeResult.playtimeRevenue.toFixed(0)}</span>
+              <span>฿{closeResult.playtimeRevenue.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-sm">
               <span>Menu sales</span>
-              <span>฿{closeResult.foodDrinkRevenue.toFixed(0)}</span>
+              <span>฿{closeResult.foodDrinkRevenue.toFixed(2)}</span>
             </div>
             {/* Every menu category that actually sold something this
                 shift — not just food/drink (§not only food & drinks
@@ -178,7 +178,7 @@ export function ShiftPanel() {
                 {closeResult.byCategory.map((c) => (
                   <div key={c.categoryId} className="flex justify-between text-xs text-foreground-muted">
                     <span>{c.categoryName}</span>
-                    <span>฿{c.revenue.toFixed(0)}</span>
+                    <span>฿{c.revenue.toFixed(2)}</span>
                   </div>
                 ))}
               </div>
@@ -186,7 +186,7 @@ export function ShiftPanel() {
             {closeResult.discountsTotal > 0 && (
               <div className="flex justify-between text-sm text-foreground-muted">
                 <span>Discounts given</span>
-                <span>-฿{closeResult.discountsTotal.toFixed(0)}</span>
+                <span>-฿{closeResult.discountsTotal.toFixed(2)}</span>
               </div>
             )}
           </div>
@@ -203,13 +203,13 @@ export function ShiftPanel() {
           <div className="space-y-1 border-t border-border pt-2">
             <div className="flex justify-between text-sm">
               <span>Expected cash</span>
-              <span>฿{closeResult.expectedCash.toFixed(0)}</span>
+              <span>฿{closeResult.expectedCash.toFixed(2)}</span>
             </div>
             {closeResult.actualCashCounted != null && closeResult.cashDifference != null ? (
               <>
                 <div className="flex justify-between text-sm">
                   <span>Actual cash counted</span>
-                  <span>฿{closeResult.actualCashCounted.toFixed(0)}</span>
+                  <span>฿{closeResult.actualCashCounted.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-semibold">
                   <span>Difference</span>
@@ -221,7 +221,7 @@ export function ShiftPanel() {
                     }
                   >
                     {closeResult.cashDifference >= 0 ? "+" : ""}
-                    ฿{closeResult.cashDifference.toFixed(0)}
+                    ฿{closeResult.cashDifference.toFixed(2)}
                   </span>
                 </div>
               </>
@@ -283,38 +283,38 @@ export function ShiftPanel() {
             <div className="border-t border-dashed border-border pt-2 space-y-1">
               <div className="flex justify-between">
                 <span>Starting cash</span>
-                <span>฿{closeResult.startingCash.toFixed(0)}</span>
+                <span>฿{closeResult.startingCash.toFixed(2)}</span>
               </div>
               {closeResult.byMethod.map((m) => (
                 <div key={m.methodId ?? m.name} className="flex justify-between">
                   <span>{m.name}</span>
-                  <span>฿{m.total.toFixed(0)}</span>
+                  <span>฿{m.total.toFixed(2)}</span>
                 </div>
               ))}
               <div className="flex justify-between font-semibold">
                 <span>Total sales</span>
-                <span>฿{closeResult.totalSales.toFixed(0)}</span>
+                <span>฿{closeResult.totalSales.toFixed(2)}</span>
               </div>
             </div>
             <div className="border-t border-dashed border-border pt-2 space-y-1">
               <div className="flex justify-between">
                 <span>Playtime revenue</span>
-                <span>฿{closeResult.playtimeRevenue.toFixed(0)}</span>
+                <span>฿{closeResult.playtimeRevenue.toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Menu sales</span>
-                <span>฿{closeResult.foodDrinkRevenue.toFixed(0)}</span>
+                <span>฿{closeResult.foodDrinkRevenue.toFixed(2)}</span>
               </div>
               {closeResult.byCategory.map((c) => (
                 <div key={c.categoryId} className="flex justify-between pl-2 text-xs">
                   <span>{c.categoryName}</span>
-                  <span>฿{c.revenue.toFixed(0)}</span>
+                  <span>฿{c.revenue.toFixed(2)}</span>
                 </div>
               ))}
               {closeResult.discountsTotal > 0 && (
                 <div className="flex justify-between">
                   <span>Discounts given</span>
-                  <span>-฿{closeResult.discountsTotal.toFixed(0)}</span>
+                  <span>-฿{closeResult.discountsTotal.toFixed(2)}</span>
                 </div>
               )}
             </div>
@@ -331,19 +331,19 @@ export function ShiftPanel() {
             <div className="border-t border-dashed border-border pt-2 space-y-1">
               <div className="flex justify-between font-semibold">
                 <span>Expected cash</span>
-                <span>฿{closeResult.expectedCash.toFixed(0)}</span>
+                <span>฿{closeResult.expectedCash.toFixed(2)}</span>
               </div>
               {closeResult.actualCashCounted != null && closeResult.cashDifference != null ? (
                 <>
                   <div className="flex justify-between">
                     <span>Actual cash counted</span>
-                    <span>฿{closeResult.actualCashCounted.toFixed(0)}</span>
+                    <span>฿{closeResult.actualCashCounted.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between font-semibold">
                     <span>Difference</span>
                     <span>
                       {closeResult.cashDifference >= 0 ? "+" : ""}
-                      ฿{closeResult.cashDifference.toFixed(0)}
+                      ฿{closeResult.cashDifference.toFixed(2)}
                     </span>
                   </div>
                 </>
@@ -408,7 +408,7 @@ export function ShiftPanel() {
         </p>
         <div className="flex justify-between text-sm">
           <span>Starting cash</span>
-          <span>฿{shift.startingCash.toFixed(0)}</span>
+          <span>฿{shift.startingCash.toFixed(2)}</span>
         </div>
         {/* Whichever payment methods actually got used this shift
             (§Payment methods — manage your own) — not a fixed
@@ -417,16 +417,16 @@ export function ShiftPanel() {
         {shift.byMethod.map((m) => (
           <div key={m.methodId ?? m.name} className="flex justify-between text-sm">
             <span>{m.name}</span>
-            <span>฿{m.total.toFixed(0)}</span>
+            <span>฿{m.total.toFixed(2)}</span>
           </div>
         ))}
         <div className="flex justify-between border-t border-border pt-2 text-sm font-semibold">
           <span>Total sales ({shift.paymentCount} payments)</span>
-          <span>฿{shift.totalSales.toFixed(0)}</span>
+          <span>฿{shift.totalSales.toFixed(2)}</span>
         </div>
         <div className="flex justify-between text-sm text-foreground-muted">
           <span>Expected cash in drawer</span>
-          <span>฿{shift.expectedCash.toFixed(0)}</span>
+          <span>฿{shift.expectedCash.toFixed(2)}</span>
         </div>
       </Card>
 

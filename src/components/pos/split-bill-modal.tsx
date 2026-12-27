@@ -124,7 +124,7 @@ export function SplitBillModal({
                     <div className="min-w-0">
                       <p className="truncate text-sm text-foreground">{item.nameSnapshotEn}</p>
                       <p className="text-xs text-foreground-muted">
-                        {item.quantity} on this bill · ฿{toNum(item.unitPriceSnapshot).toFixed(0)} each
+                        {item.quantity} on this bill · ฿{toNum(item.unitPriceSnapshot).toFixed(2)} each
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

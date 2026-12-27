@@ -273,7 +273,7 @@ function ItemRow({
             </span>
           )}
           <span>
-            {item.nameEn} · ฿{item.basePrice}
+            {item.nameEn} · ฿{item.basePrice.toFixed(2)}
           </span>
         </button>
       </div>
@@ -748,7 +748,7 @@ function ModifierOptionRow({ option }: { option: { id: string; nameEn: string; n
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface px-2 py-1.5">
       <span className="text-sm text-foreground">
         {option.nameEn}
-        {Number(option.priceAdjustment) ? ` +฿${option.priceAdjustment}` : ""}
+        {Number(option.priceAdjustment) ? ` +฿${Number(option.priceAdjustment).toFixed(2)}` : ""}
       </span>
       <div className="flex items-center gap-2">
         <ToggleButton

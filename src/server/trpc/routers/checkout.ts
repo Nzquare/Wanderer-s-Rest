@@ -608,7 +608,7 @@ export const checkoutRouter = router({
       const label =
         input.type === "PERCENTAGE"
           ? `Manual ${input.value}% off — ${input.reason}`
-          : `Manual ฿${input.value} off — ${input.reason}`;
+          : `Manual ฿${input.value.toFixed(2)} off — ${input.reason}`;
 
       await ctx.prisma.appliedDiscount.create({
         data: {
@@ -1211,7 +1211,7 @@ export const checkoutRouter = router({
         if (Math.abs(paidTotal - bill.total) > 0.5) {
           throw new TRPCError({
             code: "BAD_REQUEST",
-            message: `Payment total ฿${paidTotal.toFixed(0)} doesn't match bill total ฿${bill.total.toFixed(0)}.`,
+            message: `Payment total ฿${paidTotal.toFixed(2)} doesn't match bill total ฿${bill.total.toFixed(2)}.`,
           });
         }
 

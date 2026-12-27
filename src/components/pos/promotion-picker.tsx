@@ -96,7 +96,7 @@ export function PromotionPicker({
             {p.type === "PERCENTAGE"
               ? `${p.value}% off`
               : p.type === "FIXED_AMOUNT"
-                ? `฿${p.value} off`
+                ? `฿${p.value.toFixed(2)} off`
                 : p.type === "EXP_BONUS"
                   ? `+${p.value} EXP`
                   : p.type === "FREE_PLAYTIME"
@@ -109,7 +109,7 @@ export function PromotionPicker({
             {eligible && eligibleInfo && p.type !== "FREE_ITEM" && p.type !== "EXP_BONUS" && (
               <span className="text-teal-600">
                 {" "}
-                · save ฿{eligibleInfo.previewAmount.toFixed(0)}
+                · save ฿{eligibleInfo.previewAmount.toFixed(2)}
               </span>
             )}
             {!eligible && (

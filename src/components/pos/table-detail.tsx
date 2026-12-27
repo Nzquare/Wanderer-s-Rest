@@ -405,7 +405,7 @@ function PromotionsSection({ sessionId }: { sessionId: string }) {
               <div key={d.id} className="flex justify-between text-sm text-status-danger">
                 <span>{d.label}</span>
                 <div className="flex items-center gap-2">
-                  <span>-฿{d.amount.toFixed(0)}</span>
+                  <span>-฿{d.amount.toFixed(2)}</span>
                   {/* The rank discount (§Rank discount) isn't a real
                       AppliedDiscount row — it's computed automatically
                       from the member's current rank, so there's nothing
@@ -602,12 +602,12 @@ export function TableDetail({
               <div>
                 <p className="text-xs text-foreground-muted">Current bill</p>
                 <p className="text-3xl font-semibold text-foreground">
-                  ฿{grandTotal.toFixed(0)}
+                  ฿{grandTotal.toFixed(2)}
                 </p>
                 {notStarted ? (
                   <p className="mt-1 text-xs text-foreground-muted">
                     {session.players.length} player{session.players.length === 1 ? "" : "s"} seated ·
-                    not playing yet · Order ฿{foodDrinkSubtotal.toFixed(0)}
+                    not playing yet · Order ฿{foodDrinkSubtotal.toFixed(2)}
                   </p>
                 ) : (
                   liveBill && (() => {
@@ -627,8 +627,8 @@ export function TableDetail({
                         {showAllDay
                           ? "All day"
                           : `${formatMinutesShort(Math.max(0, ...liveBill.lines.map((l) => l.billableMinutes)))} played`}{" "}
-                        · Playtime ฿{liveBill.total.toFixed(0)} · Order ฿
-                        {foodDrinkSubtotal.toFixed(0)}
+                        · Playtime ฿{liveBill.total.toFixed(2)} · Order ฿
+                        {foodDrinkSubtotal.toFixed(2)}
                       </p>
                       {isHourly && liveBill.lines.length > 1 && (
                         <p className="mt-0.5 text-xs text-foreground-muted">
@@ -640,7 +640,7 @@ export function TableDetail({
                               // "P1 (Student) ... · P2 (Regular) ...".
                               const player = session.players.find((p) => p.id === l.playerId);
                               const typeName = player?.pricingType?.name ?? session.pricingType?.name;
-                              return `P${i + 1}${typeName ? ` (${typeName})` : ""} ${l.cappedAtDailyCap ? "All day" : formatMinutesShort(l.billableMinutes)} (฿${l.fee.toFixed(0)})`;
+                              return `P${i + 1}${typeName ? ` (${typeName})` : ""} ${l.cappedAtDailyCap ? "All day" : formatMinutesShort(l.billableMinutes)} (฿${l.fee.toFixed(2)})`;
                             })
                             .join(" · ")}
                         </p>

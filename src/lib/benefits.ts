@@ -26,7 +26,7 @@ export function describeBenefit(
       case "PERCENTAGE":
         return `ลด ${value}%`;
       case "FIXED_AMOUNT":
-        return `ลด ฿${value}`;
+        return `ลด ฿${value.toFixed(2)}`;
       case "EXP_BONUS":
         return `+${value} EXP`;
       default:
@@ -39,7 +39,7 @@ export function describeBenefit(
     case "PERCENTAGE":
       return `${value}% off`;
     case "FIXED_AMOUNT":
-      return `฿${value} off`;
+      return `฿${value.toFixed(2)} off`;
     case "EXP_BONUS":
       return `+${value} EXP`;
     default:

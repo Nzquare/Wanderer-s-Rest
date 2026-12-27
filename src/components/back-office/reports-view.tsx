@@ -113,7 +113,7 @@ function TransactionRow({ tx }: { tx: TransactionRowData }) {
         <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{tx.memberName ?? "—"}</td>
         <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{tx.staffName ?? "—"}</td>
         <td className="whitespace-nowrap px-3 py-2 text-right text-foreground">
-          ฿{tx.totalAmount.toFixed(0)}
+          ฿{tx.totalAmount.toFixed(2)}
         </td>
         <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{tx.paymentMethods || "—"}</td>
         <td className="px-3 py-2">
@@ -266,7 +266,7 @@ function SalesByCategoryTable({ from, to }: { from: string; to: string }) {
               <tr key={row.categoryId} className="border-b border-border last:border-0">
                 <td className="px-3 py-2 text-foreground">{row.categoryName}</td>
                 <td className="px-3 py-2 text-right text-foreground-muted">{row.quantity}</td>
-                <td className="px-3 py-2 text-right text-foreground">฿{row.revenue.toFixed(0)}</td>
+                <td className="px-3 py-2 text-right text-foreground">฿{row.revenue.toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
@@ -313,7 +313,7 @@ function PlaytimeByPricingTypeTable({ from, to }: { from: string; to: string }) 
                   {row.avgMinutes} min
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground">
-                  ฿{row.revenue.toFixed(0)}
+                  ฿{row.revenue.toFixed(2)}
                 </td>
               </tr>
             ))}
@@ -352,7 +352,7 @@ function SalesByProductTable({ from, to }: { from: string; to: string }) {
                 <td className="px-3 py-2 text-foreground">{row.name}</td>
                 <td className="px-3 py-2 text-foreground-muted">{row.categoryName}</td>
                 <td className="px-3 py-2 text-right text-foreground-muted">{row.quantity}</td>
-                <td className="px-3 py-2 text-right text-foreground">฿{row.revenue.toFixed(0)}</td>
+                <td className="px-3 py-2 text-right text-foreground">฿{row.revenue.toFixed(2)}</td>
               </tr>
             ))}
           </tbody>
@@ -430,7 +430,7 @@ function PromotionUsageTable({ from, to }: { from: string; to: string }) {
                 <td className="px-3 py-2 text-right text-status-danger">
                   {row.totalExpAwarded > 0
                     ? <span className="text-teal-600">+{row.totalExpAwarded} EXP</span>
-                    : `-฿${row.totalDiscount.toFixed(0)}`}
+                    : `-฿${row.totalDiscount.toFixed(2)}`}
                 </td>
               </tr>
             ))}
@@ -493,13 +493,13 @@ function ShiftReconciliationTable({ from, to }: { from: string; to: string }) {
                   </span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground-muted">
-                  ฿{row.startingCash.toFixed(0)}
+                  ฿{row.startingCash.toFixed(2)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground-muted">
-                  {row.expectedCash != null ? `฿${row.expectedCash.toFixed(0)}` : "—"}
+                  {row.expectedCash != null ? `฿${row.expectedCash.toFixed(2)}` : "—"}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground-muted">
-                  {row.actualCashCounted != null ? `฿${row.actualCashCounted.toFixed(0)}` : "—"}
+                  {row.actualCashCounted != null ? `฿${row.actualCashCounted.toFixed(2)}` : "—"}
                 </td>
                 <td
                   className={`whitespace-nowrap px-3 py-2 text-right font-medium ${
@@ -511,7 +511,7 @@ function ShiftReconciliationTable({ from, to }: { from: string; to: string }) {
                   }`}
                 >
                   {row.cashDifference != null
-                    ? `${row.cashDifference > 0 ? "+" : ""}฿${row.cashDifference.toFixed(0)}`
+                    ? `${row.cashDifference > 0 ? "+" : ""}฿${row.cashDifference.toFixed(2)}`
                     : "—"}
                 </td>
               </tr>
@@ -565,7 +565,7 @@ function VoidRefundTable({ from, to }: { from: string; to: string }) {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{row.staffName}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground">
-                  {row.amount != null ? `฿${row.amount.toFixed(0)}` : "—"}
+                  {row.amount != null ? `฿${row.amount.toFixed(2)}` : "—"}
                 </td>
                 <td className="px-3 py-2 text-foreground-muted">{row.reason}</td>
               </tr>
@@ -785,7 +785,7 @@ function MemberCrmTable({ from, to }: { from: string; to: string }) {
                   {row.lifetimeExp}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground">
-                  ฿{row.lifetimeSpending.toFixed(0)}
+                  ฿{row.lifetimeSpending.toFixed(2)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground-muted">
                   {row.visits}
@@ -934,17 +934,17 @@ export function ReportsView() {
             <Card className="space-y-3">
               <p className="font-medium text-foreground">Sales</p>
               <div className="grid grid-cols-2 gap-3">
-                <Stat label="Total revenue" value={`฿${data.sales.totalRevenue.toFixed(0)}`} />
-                <Stat label="Avg bill" value={`฿${data.sales.avgBill.toFixed(0)}`} />
-                <Stat label="Table fee revenue" value={`฿${data.sales.tableFeeRevenue.toFixed(0)}`} />
+                <Stat label="Total revenue" value={`฿${data.sales.totalRevenue.toFixed(2)}`} />
+                <Stat label="Avg bill" value={`฿${data.sales.avgBill.toFixed(2)}`} />
+                <Stat label="Table fee revenue" value={`฿${data.sales.tableFeeRevenue.toFixed(2)}`} />
                 {/* Everything that isn't the table fee — food, drinks,
                     and any other menu categories a café has (e.g. Goods),
                     same reasoning as the shift summary's "Menu sales"
                     (§not only food & drinks should be categorized). The
                     Sales by Category tab breaks this down further. */}
-                <Stat label="Menu revenue" value={`฿${data.sales.foodDrinkRevenue.toFixed(0)}`} />
-                <Stat label="Member revenue" value={`฿${data.sales.memberRevenue.toFixed(0)}`} />
-                <Stat label="Non-member revenue" value={`฿${data.sales.nonMemberRevenue.toFixed(0)}`} />
+                <Stat label="Menu revenue" value={`฿${data.sales.foodDrinkRevenue.toFixed(2)}`} />
+                <Stat label="Member revenue" value={`฿${data.sales.memberRevenue.toFixed(2)}`} />
+                <Stat label="Non-member revenue" value={`฿${data.sales.nonMemberRevenue.toFixed(2)}`} />
               </div>
             </Card>
 
@@ -956,7 +956,7 @@ export function ReportsView() {
                   own (Line Man, Grab, ...) too. */}
               <div className="grid grid-cols-2 gap-3">
                 {data.payments.map((m) => (
-                  <Stat key={m.name} label={m.name} value={`฿${m.total.toFixed(0)}`} />
+                  <Stat key={m.name} label={m.name} value={`฿${m.total.toFixed(2)}`} />
                 ))}
                 {data.payments.length === 0 && (
                   <p className="col-span-2 text-sm text-foreground-muted">No payments in range.</p>
@@ -982,7 +982,7 @@ export function ReportsView() {
               <p className="font-medium text-foreground">Discounts</p>
               <div className="grid grid-cols-2 gap-3">
                 <Stat label="Applied" value={String(data.discounts.count)} />
-                <Stat label="Total value" value={`฿${data.discounts.total.toFixed(0)}`} />
+                <Stat label="Total value" value={`฿${data.discounts.total.toFixed(2)}`} />
               </div>
             </Card>
 

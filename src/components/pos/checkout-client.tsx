@@ -56,14 +56,14 @@ function ItemsByCategoryLines({ groups, compact }: { groups: CategoryGroup[]; co
         <div key={group.categoryId} className="space-y-1">
           <div className={headingCls}>
             <span>{group.categoryName}</span>
-            <span>฿{group.subtotal.toFixed(0)}</span>
+            <span>฿{group.subtotal.toFixed(2)}</span>
           </div>
           {group.items.map((item) => (
             <div key={item.id} className={lineCls}>
               <span>
                 {item.quantity}× {item.nameEn}
               </span>
-              <span>฿{item.lineTotal.toFixed(0)}</span>
+              <span>฿{item.lineTotal.toFixed(2)}</span>
             </div>
           ))}
         </div>
@@ -366,7 +366,7 @@ export function CheckoutClient({
         <div className="space-y-1">
           <div className="flex justify-between text-sm">
             <span>{showAllDay ? "All day" : "Playtime"}</span>
-            <span>฿{preview.bill.subtotalTableFee.toFixed(0)}</span>
+            <span>฿{preview.bill.subtotalTableFee.toFixed(2)}</span>
           </div>
           {preview.tableFeeLines.length > 1 && (
             <p className="pl-3 text-xs text-foreground-muted">
@@ -382,7 +382,7 @@ export function CheckoutClient({
                   {line.pricingTypeName ? ` (${line.pricingTypeName})` : ""} ·{" "}
                   {line.cappedAtDailyCap ? "All day" : formatMinutesShort(line.billableMinutes)}
                 </span>
-                <span>฿{line.fee.toFixed(0)}</span>
+                <span>฿{line.fee.toFixed(2)}</span>
               </div>
             ))}
         </div>
@@ -427,7 +427,7 @@ export function CheckoutClient({
             <div key={d.id} className="flex justify-between text-sm text-status-danger">
               <span>{d.label}</span>
               <div className="flex items-center gap-2">
-                <span>-฿{d.amount.toFixed(0)}</span>
+                <span>-฿{d.amount.toFixed(2)}</span>
                 {/* The rank discount (§Rank discount) isn't a real
                     AppliedDiscount row — it's computed automatically from
                     the member's current rank, so there's nothing here to
@@ -446,18 +446,18 @@ export function CheckoutClient({
         {preview.bill.serviceChargeAmount > 0 && (
           <div className="flex justify-between text-sm">
             <span>Service charge</span>
-            <span>฿{preview.bill.serviceChargeAmount.toFixed(0)}</span>
+            <span>฿{preview.bill.serviceChargeAmount.toFixed(2)}</span>
           </div>
         )}
         {preview.bill.taxAmount > 0 && (
           <div className="flex justify-between text-sm">
             <span>Tax</span>
-            <span>฿{preview.bill.taxAmount.toFixed(0)}</span>
+            <span>฿{preview.bill.taxAmount.toFixed(2)}</span>
           </div>
         )}
         <div className="flex justify-between border-t border-border pt-2 text-lg font-semibold">
           <span>Total</span>
-          <span>฿{preview.bill.total.toFixed(0)}</span>
+          <span>฿{preview.bill.total.toFixed(2)}</span>
         </div>
       </Card>
 
@@ -483,7 +483,7 @@ export function CheckoutClient({
           <div className="border-t border-dashed border-border pt-2 space-y-1">
             <div className="flex justify-between">
               <span>{showAllDay ? "All day" : "Playtime"}</span>
-              <span>฿{preview.bill.subtotalTableFee.toFixed(0)}</span>
+              <span>฿{preview.bill.subtotalTableFee.toFixed(2)}</span>
             </div>
             {preview.tableFeeLines.length > 1 && (
               <p className="pl-2 text-xs">{pricingTypeCounts(preview.tableFeeLines)}</p>
@@ -497,7 +497,7 @@ export function CheckoutClient({
                     {line.pricingTypeName ? ` (${line.pricingTypeName})` : ""}{" "}
                     {line.cappedAtDailyCap ? "All day" : formatMinutesShort(line.billableMinutes)}
                   </span>
-                  <span>฿{line.fee.toFixed(0)}</span>
+                  <span>฿{line.fee.toFixed(2)}</span>
                 </div>
               ))}
             <ItemsByCategoryLines groups={preview.itemsByCategory} compact />
@@ -523,25 +523,25 @@ export function CheckoutClient({
               .map((d) => (
                 <div key={d.id} className="flex justify-between">
                   <span>{d.label}</span>
-                  <span>-฿{d.amount.toFixed(0)}</span>
+                  <span>-฿{d.amount.toFixed(2)}</span>
                 </div>
               ))}
             {preview.bill.serviceChargeAmount > 0 && (
               <div className="flex justify-between">
                 <span>Service charge</span>
-                <span>฿{preview.bill.serviceChargeAmount.toFixed(0)}</span>
+                <span>฿{preview.bill.serviceChargeAmount.toFixed(2)}</span>
               </div>
             )}
             {preview.bill.taxAmount > 0 && (
               <div className="flex justify-between">
                 <span>Tax</span>
-                <span>฿{preview.bill.taxAmount.toFixed(0)}</span>
+                <span>฿{preview.bill.taxAmount.toFixed(2)}</span>
               </div>
             )}
           </div>
           <div className="border-t border-dashed border-border pt-2 flex justify-between font-semibold">
             <span>Total</span>
-            <span>฿{preview.bill.total.toFixed(0)}</span>
+            <span>฿{preview.bill.total.toFixed(2)}</span>
           </div>
           {/* Same PromptPay QR whichever button triggered this print —
               "Print Invoice" for the full bill, "Print QR for customer"
@@ -629,7 +629,7 @@ export function CheckoutClient({
       {preview.depositReminder && (
         <Card className="flex flex-wrap items-center justify-between gap-2 border-status-warning/40 bg-status-warning/10">
           <p className="text-sm text-foreground">
-            This table has a <strong>฿{preview.depositReminder.amount}</strong> reservation
+            This table has a <strong>฿{preview.depositReminder.amount.toFixed(2)}</strong> reservation
             deposit already collected — remember to deduct it from the bill.
           </p>
           <Button
@@ -749,7 +749,7 @@ export function CheckoutClient({
                     ),
                   )
                 }
-                placeholder={`Amount (e.g. ${remaining.toFixed(0)} left)`}
+                placeholder={`Amount (e.g. ${remaining.toFixed(2)} left)`}
                 className="h-11 flex-1 rounded-lg border border-border bg-background px-2 text-sm"
               />
             )}
@@ -848,7 +848,7 @@ export function CheckoutClient({
         <div className="flex justify-between text-sm text-foreground-muted">
           <span>Remaining</span>
           <span className={remaining !== 0 ? "text-status-warning" : "text-status-success"}>
-            ฿{remaining.toFixed(0)}
+            ฿{remaining.toFixed(2)}
           </span>
         </div>
         {cashReceivedMissing && (

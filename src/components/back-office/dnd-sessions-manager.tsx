@@ -272,7 +272,7 @@ function SessionsLogCard() {
                     : `${s.campaign?.name ?? "Deleted campaign"} — Session ${s.sessionNumber}`}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground-muted">
-                  ฿{s.tableFeeAmount.toFixed(0)}
+                  ฿{s.tableFeeAmount.toFixed(2)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right font-medium text-foreground">
                   ฿{s.commissionAmount.toFixed(2)}

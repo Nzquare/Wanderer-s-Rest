@@ -128,7 +128,20 @@ function buildTransactionsSheet(
   ];
   sheet.getRow(1).font = { bold: true };
   for (const row of rows) {
-    sheet.addRow({ ...row, endTime: row.endTime ? new Date(row.endTime).toLocaleString() : "" });
+    sheet.addRow({
+      ...row,
+      endTime: row.endTime ? new Date(row.endTime).toLocaleString() : "",
+      // Every other sheet writes money as a fixed 2-decimal string
+      // (§show decimal numbers everywhere) — these five come straight
+      // from Decimal columns via toNum() with no rounding, so without
+      // this they'd hit the spreadsheet as raw floats instead.
+      subtotalTableFee: row.subtotalTableFee.toFixed(2),
+      subtotalFoodDrink: row.subtotalFoodDrink.toFixed(2),
+      discountTotal: row.discountTotal.toFixed(2),
+      taxAmount: row.taxAmount.toFixed(2),
+      serviceChargeAmount: row.serviceChargeAmount.toFixed(2),
+      totalAmount: row.totalAmount.toFixed(2),
+    });
   }
 }
 
