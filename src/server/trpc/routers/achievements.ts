@@ -49,9 +49,15 @@ export const achievementsRouter = router({
     }));
   }),
 
+  // Every active achievement, not just MANUAL ones — an AUTOMATIC
+  // achievement (e.g. "played 5 unique games") still needs a manual way
+  // in when staff forgot to log the session that would've unlocked it
+  // itself (§Manually award an automatic achievement). award() below
+  // accepts either type; the UI labels each row so staff can tell which
+  // ones are normally automatic.
   listManualAwardable: permissionProcedure(Permission.AWARD_ACHIEVEMENTS).query(({ ctx }) => {
     return ctx.prisma.achievement.findMany({
-      where: { type: "MANUAL", active: true },
+      where: { active: true },
       orderBy: { nameEn: "asc" },
     });
   }),
@@ -161,10 +167,15 @@ export const achievementsRouter = router({
         where: { id: input.achievementId },
         include: { promotion: { include: { rewardMenuItem: { select: { nameEn: true } } } } },
       });
-      if (!achievement || achievement.type !== "MANUAL" || !achievement.active) {
+      // Awardable regardless of type (§Manually award an automatic
+      // achievement) — a MANUAL one is always meant to be given out by
+      // hand, and an AUTOMATIC one still needs this door when its own
+      // trigger was missed (e.g. staff forgot to log the game session
+      // that would've unlocked it).
+      if (!achievement || !achievement.active) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Not a valid manual achievement.",
+          message: "Achievement not found or inactive.",
         });
       }
       if (!achievement.repeatable) {

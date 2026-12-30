@@ -448,7 +448,11 @@ export function AdventurerProfile({ memberId }: { memberId: string }) {
             <p className="text-xs text-status-danger">{setRank.error.message}</p>
           )}
 
-          <p className="pt-2 font-medium text-foreground">Award manual achievement</p>
+          <p className="pt-2 font-medium text-foreground">Award achievement</p>
+          <p className="text-xs text-foreground-muted">
+            Also works for an Automatic one — e.g. when staff forgot to log the game session
+            that would&apos;ve unlocked it on its own.
+          </p>
           <div className="flex flex-wrap items-end gap-2">
             <select
               value={awardAchievementId}
@@ -458,7 +462,7 @@ export function AdventurerProfile({ memberId }: { memberId: string }) {
               <option value="">Choose achievement…</option>
               {manualAchievements?.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.nameEn}
+                  {a.nameEn} ({a.type === "AUTOMATIC" ? "Automatic" : "Manual"})
                 </option>
               ))}
             </select>
