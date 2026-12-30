@@ -55,6 +55,10 @@ function buildSummarySheet(workbook: ExcelJS.Workbook, report: SummaryReport) {
   stat("Total revenue (฿)", report.sales.totalRevenue.toFixed(2));
   stat("Avg bill (฿)", report.sales.avgBill.toFixed(2));
   stat("Table fee revenue (฿)", report.sales.tableFeeRevenue.toFixed(2));
+  stat("  Hourly (฿)", report.sales.tableFeeByCategory.Hourly.toFixed(2));
+  stat("  All day (฿)", report.sales.tableFeeByCategory["All day"].toFixed(2));
+  stat("  D&D (฿)", report.sales.tableFeeByCategory["D&D"].toFixed(2));
+  stat("  Other (฿)", report.sales.tableFeeByCategory.Other.toFixed(2));
   stat("Food/drink revenue (฿)", report.sales.foodDrinkRevenue.toFixed(2));
   stat("Member revenue (฿)", report.sales.memberRevenue.toFixed(2));
   stat("Non-member revenue (฿)", report.sales.nonMemberRevenue.toFixed(2));
@@ -182,7 +186,7 @@ function buildPlaytimeByPricingTypeSheet(workbook: ExcelJS.Workbook, rows: Playt
   sheet.columns = [
     { header: "Pricing type", key: "name", width: 24 },
     { header: "Code", key: "code", width: 14 },
-    { header: "Model", key: "model", width: 12 },
+    { header: "Category", key: "category", width: 12 },
     { header: "Sessions", key: "sessionCount", width: 12 },
     { header: "Avg length (min)", key: "avgMinutes", width: 16 },
     { header: "Playtime revenue (฿)", key: "revenue", width: 18 },
@@ -192,7 +196,7 @@ function buildPlaytimeByPricingTypeSheet(workbook: ExcelJS.Workbook, rows: Playt
     sheet.addRow({
       name: row.name,
       code: row.code,
-      model: row.model,
+      category: row.category,
       sessionCount: row.sessionCount,
       avgMinutes: row.avgMinutes,
       revenue: row.revenue.toFixed(2),

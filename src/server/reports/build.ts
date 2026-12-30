@@ -6,11 +6,105 @@
  * date range.
  */
 import type { PrismaClient } from "@/generated/prisma/client";
-import { toNum } from "@/lib/decimal";
+import { toNum, toNumOrNull } from "@/lib/decimal";
+import { minutesToChargedHours } from "@/server/domain/pricing";
 
 export interface DateRange {
   from: Date;
   to: Date;
+}
+
+/** A playtime pricing type's shape as far as the categorizers below care
+ * — just enough to tell Hourly from All day from D&D, not the full
+ * PricingTypeConfig (no perPerson/model needed here). */
+interface CategoryPricingType {
+  code: string;
+  name: string;
+  model: string;
+  // Decimal on the wire from Prisma — converted with toNumOrNull() where used,
+  // same convention as everywhere else a Decimal crosses out of a query.
+  dailyCap: unknown;
+  hourlyRate: unknown;
+  gracePeriodMinutes: number;
+}
+interface CategoryPlayer {
+  startTime: Date;
+  endTime: Date | null;
+  accumulatedPausedMs: bigint;
+  pricingType: CategoryPricingType | null;
+}
+interface CategorySession {
+  pricingType: CategoryPricingType | null;
+  players: CategoryPlayer[];
+}
+
+export type PlaytimeCategory = "Hourly" | "All day" | "D&D" | "Other";
+
+/** A café's D&D pricing types are just regular ones named/coded for it
+ * (§separate Hourly/All day/D&D in reports) — "DND Trial", "DND249",
+ * etc. — not a distinct billing model, so there's nothing to check in
+ * the schema beyond the name itself. */
+function isDndPricingType(pt: CategoryPricingType | null): boolean {
+  if (!pt) return false;
+  return /dnd/i.test(pt.code) || /dnd|d&d/i.test(pt.name);
+}
+
+/** Whether any player on this session was actually charged their
+ * pricing type's daily cap rather than a plain per-hour fee — "All day"
+ * rather than "Hourly". Recomputed live from each player's own effective
+ * pricing type (their own override, or the session's — same "mixed
+ * pricing per table" fallback as src/server/domain/pricing.ts) using
+ * today's rate/cap/grace-period config, since none of that gets
+ * snapshotted anywhere historically. This only ever decides which
+ * *category* a session's already-charged revenue falls into — the
+ * revenue figure itself always stays the session's real
+ * subtotalTableFee, never recomputed from this, so a rate changed since
+ * can't quietly drift a report away from what was actually billed. */
+function sessionHitDailyCap(session: CategorySession): boolean {
+  return session.players.some((p) => {
+    const pt = p.pricingType ?? session.pricingType;
+    const dailyCap = toNumOrNull(pt?.dailyCap);
+    const hourlyRate = toNumOrNull(pt?.hourlyRate);
+    if (!pt || dailyCap == null || hourlyRate == null) return false;
+    const end = p.endTime ?? new Date();
+    const minutes = Math.max(
+      0,
+      (end.getTime() - p.startTime.getTime() - Number(p.accumulatedPausedMs)) / 60_000,
+    );
+    const chargedHours = minutesToChargedHours(minutes, pt.gracePeriodMinutes);
+    return chargedHours * hourlyRate >= dailyCap;
+  });
+}
+
+/** Prisma `select` shape carrying just what categorizePlaytime() needs —
+ * shared so buildSummaryReport and buildPlaytimeByPricingTypeReport ask
+ * for the same nested fields. */
+const categorySelect = {
+  pricingType: {
+    select: { code: true, name: true, model: true, dailyCap: true, hourlyRate: true, gracePeriodMinutes: true },
+  },
+  players: {
+    select: {
+      startTime: true,
+      endTime: true,
+      accumulatedPausedMs: true,
+      pricingType: {
+        select: { code: true, name: true, model: true, dailyCap: true, hourlyRate: true, gracePeriodMinutes: true },
+      },
+    },
+  },
+} as const;
+
+function emptyCategoryTotals(): Record<PlaytimeCategory, number> {
+  return { Hourly: 0, "All day": 0, "D&D": 0, Other: 0 };
+}
+
+export function categorizePlaytime(session: CategorySession): PlaytimeCategory {
+  const effectiveTypes = [session.pricingType, ...session.players.map((p) => p.pricingType)];
+  if (effectiveTypes.some(isDndPricingType)) return "D&D";
+  if (sessionHitDailyCap(session)) return "All day";
+  if (effectiveTypes.some((t) => t?.model === "HOURLY")) return "Hourly";
+  return "Other";
 }
 
 /** Parses the report screen's `?from=&to=` (or Excel export's) inputs into a proper range. */
@@ -38,6 +132,7 @@ export async function buildSummaryReport(prisma: PrismaClient, range: DateRange)
           memberId: true,
           startTime: true,
           endTime: true,
+          ...categorySelect,
         },
       }),
       prisma.payment.findMany({
@@ -64,6 +159,13 @@ export async function buildSummaryReport(prisma: PrismaClient, range: DateRange)
   const totalRevenue = paidSessions.reduce((s, x) => s + toNum(x.totalAmount), 0);
   const tableFeeRevenue = paidSessions.reduce((s, x) => s + toNum(x.subtotalTableFee), 0);
   const foodDrinkRevenue = paidSessions.reduce((s, x) => s + toNum(x.subtotalFoodDrink), 0);
+  // Hourly vs All day vs D&D (§separate Hourly/All day/D&D in reports) —
+  // each paid session's own already-billed subtotalTableFee, just
+  // bucketed by categorizePlaytime() instead of summed as one lump.
+  const tableFeeByCategory = emptyCategoryTotals();
+  for (const x of paidSessions) {
+    tableFeeByCategory[categorizePlaytime(x)] += toNum(x.subtotalTableFee);
+  }
   const memberRevenue = memberSessions.reduce((s, x) => s + toNum(x.totalAmount), 0);
   const avgBill = paidSessions.length ? totalRevenue / paidSessions.length : 0;
 
@@ -126,6 +228,7 @@ export async function buildSummaryReport(prisma: PrismaClient, range: DateRange)
     sales: {
       totalRevenue,
       tableFeeRevenue,
+      tableFeeByCategory,
       foodDrinkRevenue,
       memberRevenue,
       nonMemberRevenue: totalRevenue - memberRevenue,
@@ -656,21 +759,46 @@ export async function buildPlaytimeByPricingTypeReport(prisma: PrismaClient, ran
       subtotalTableFee: true,
       startTime: true,
       endTime: true,
-      pricingType: { select: { id: true, name: true, code: true, model: true } },
+      pricingType: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          model: true,
+          dailyCap: true,
+          hourlyRate: true,
+          gracePeriodMinutes: true,
+        },
+      },
+      players: categorySelect.players,
     },
   });
 
   const NONE_KEY = "__none__";
   const byType = new Map<
     string,
-    { name: string; code: string; model: string; sessionCount: number; revenue: number; totalMinutes: number }
+    {
+      name: string;
+      code: string;
+      model: string;
+      category: PlaytimeCategory;
+      sessionCount: number;
+      revenue: number;
+      totalMinutes: number;
+    }
   >();
   for (const s of sessions) {
-    const key = s.pricingType?.id ?? NONE_KEY;
+    const category = categorizePlaytime(s);
+    // Split by (pricing type, category) — not just pricing type — so a
+    // type billed both ways in range (e.g. Regular sometimes hits its
+    // daily cap, sometimes doesn't) shows up as separate Hourly/All day
+    // rows instead of one lumped-together number.
+    const key = `${s.pricingType?.id ?? NONE_KEY}::${category}`;
     const existing = byType.get(key) ?? {
       name: s.pricingType?.name ?? "No pricing type",
       code: s.pricingType?.code ?? "—",
       model: s.pricingType?.model ?? "—",
+      category,
       sessionCount: 0,
       revenue: 0,
       totalMinutes: 0,
@@ -685,7 +813,7 @@ export async function buildPlaytimeByPricingTypeReport(prisma: PrismaClient, ran
 
   return Array.from(byType.entries())
     .map(([key, v]) => ({
-      pricingTypeId: key === NONE_KEY ? null : key,
+      pricingTypeId: key.split("::")[0] === NONE_KEY ? null : key.split("::")[0],
       ...v,
       avgMinutes: v.sessionCount ? Math.round(v.totalMinutes / v.sessionCount) : 0,
     }))

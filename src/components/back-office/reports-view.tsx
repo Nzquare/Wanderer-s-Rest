@@ -294,7 +294,7 @@ function PlaytimeByPricingTypeTable({ from, to }: { from: string; to: string }) 
             <tr className="border-b border-border text-left text-xs text-foreground-muted">
               <th className="px-3 py-2 font-medium">Pricing type</th>
               <th className="px-3 py-2 font-medium">Code</th>
-              <th className="px-3 py-2 font-medium">Model</th>
+              <th className="px-3 py-2 font-medium">Category</th>
               <th className="px-3 py-2 text-right font-medium">Sessions</th>
               <th className="px-3 py-2 text-right font-medium">Avg length</th>
               <th className="px-3 py-2 text-right font-medium">Playtime revenue</th>
@@ -302,10 +302,13 @@ function PlaytimeByPricingTypeTable({ from, to }: { from: string; to: string }) 
           </thead>
           <tbody>
             {data.map((row) => (
-              <tr key={row.pricingTypeId ?? "none"} className="border-b border-border last:border-0">
+              <tr
+                key={`${row.pricingTypeId ?? "none"}::${row.category}`}
+                className="border-b border-border last:border-0"
+              >
                 <td className="px-3 py-2 text-foreground">{row.name}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{row.code}</td>
-                <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{row.model}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-foreground-muted">{row.category}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-foreground-muted">
                   {row.sessionCount}
                 </td>
@@ -937,6 +940,36 @@ export function ReportsView() {
                 <Stat label="Total revenue" value={`฿${data.sales.totalRevenue.toFixed(2)}`} />
                 <Stat label="Avg bill" value={`฿${data.sales.avgBill.toFixed(2)}`} />
                 <Stat label="Table fee revenue" value={`฿${data.sales.tableFeeRevenue.toFixed(2)}`} />
+                {/* Table fee split by category (§separate Hourly/All
+                    day/D&D in reports) — Hourly vs capped-out All day
+                    vs a D&D-named pricing type, same three buckets as
+                    the Playtime by Pricing Type tab. Only shown when
+                    nonzero so an unused category (e.g. no D&D tables)
+                    doesn't clutter this grid with ฿0.00 tiles. */}
+                {data.sales.tableFeeByCategory.Hourly > 0 && (
+                  <Stat
+                    label="Hourly revenue"
+                    value={`฿${data.sales.tableFeeByCategory.Hourly.toFixed(2)}`}
+                  />
+                )}
+                {data.sales.tableFeeByCategory["All day"] > 0 && (
+                  <Stat
+                    label="All day revenue"
+                    value={`฿${data.sales.tableFeeByCategory["All day"].toFixed(2)}`}
+                  />
+                )}
+                {data.sales.tableFeeByCategory["D&D"] > 0 && (
+                  <Stat
+                    label="D&D revenue"
+                    value={`฿${data.sales.tableFeeByCategory["D&D"].toFixed(2)}`}
+                  />
+                )}
+                {data.sales.tableFeeByCategory.Other > 0 && (
+                  <Stat
+                    label="Other playtime revenue"
+                    value={`฿${data.sales.tableFeeByCategory.Other.toFixed(2)}`}
+                  />
+                )}
                 {/* Everything that isn't the table fee — food, drinks,
                     and any other menu categories a café has (e.g. Goods),
                     same reasoning as the shift summary's "Menu sales"
